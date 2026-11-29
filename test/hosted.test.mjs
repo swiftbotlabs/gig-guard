@@ -34,8 +34,8 @@ function makeEnv(vars = {}) {
   return env;
 }
 const T = "Write a one-line JavaScript expression that is true when the string s has at least 12 characters.";
-const call = (env, body, { ip = "203.0.113.7", origin, via } = {}) => worker.fetch(new Request("https://donecheck.example/api/check", { method: "POST",
-  headers: { "content-type": "application/json", "cf-connecting-ip": ip, ...(origin ? { origin } : {}), ...(via ? { "x-donecheck-client": via } : {}) }, body: JSON.stringify(body) }), env, {});
+const call = (env, body, { ip = "203.0.113.7", origin, via, own } = {}) => worker.fetch(new Request("https://donecheck.example/api/check", { method: "POST",
+  headers: { "content-type": "application/json", "cf-connecting-ip": ip, ...(origin ? { origin } : {}), ...(via ? { "x-donecheck-client": via } : {}), ...(own ? { "x-donecheck-own": own } : {}) }, body: JSON.stringify(body) }), env, {});
 
 test("a correct result is SUBMIT, a planted defect FIX, each with a receipt; the budget goes down by what was spent", async () => {
   mode = "ok"; const env = makeEnv();
@@ -194,7 +194,7 @@ test("ledger: each judged check adds one receipt row (no task or result text), s
   for (const r of l.rows) {
     assert.equal(r.receipt_hash, "0x" + "ef".repeat(32)); assert.equal(r.epoch_id, 41); assert.equal(r.miner_id, "302");
     assert.ok(!JSON.stringify(r).includes("length"), "no task/result text in the ledger");
-    assert.deepEqual(Object.keys(r).sort(), ["epoch_id", "intent", "miner_id", "receipt_hash", "ts", "verdict", "via"]);
+    assert.deepEqual(Object.keys(r).sort(), ["epoch_id", "intent", "miner_id", "receipt_hash", "ts", "verdict", "via", "who"]);
   }
   const page = await (await worker.fetch(new Request("https://donecheck.example/ledger"), env, {})).text();
   assert.match(page, /\/v1\/blocks\/41\/deliveries\/0x(ef){32}/);
@@ -209,4 +209,23 @@ test("ledger: each judged check adds one receipt row (no task or result text), s
   const l2 = await (await worker.fetch(new Request("https://donecheck.example/api/ledger"), env, {})).json();
   assert.equal(l2.rows.length, 2);
   mode = "ok";
+});
+
+test("own vs outside: only the OWN_KEY secret marks a check as ours; stats and ledger keep them apart; a wrong key counts as outside", async () => {
+  mode = "ok";
+  const env = makeEnv({ OWN_KEY: "k-" + "9".repeat(20) });
+  await (await call(env, { task: T, result: "s.length >= 12" }, { own: env.OWN_KEY })).json();                       // ours
+  await (await call(env, { task: T, result: "s.length >= 12" }, { ip: "203.0.113.9" })).json();                        // outside
+  await (await call(env, { task: T, result: "s.length >= 12" }, { ip: "203.0.113.10", own: "guess" })).json();         // spoof -> outside
+  const st = await (await worker.fetch(new Request("https://donecheck.example/api/stats"), env, {})).json();
+  assert.equal(st.split.own.checks, 1); assert.equal(st.split.outside.checks, 2); assert.equal(st.split.before_split.checks, 0);
+  const l = await (await worker.fetch(new Request("https://donecheck.example/api/ledger"), env, {})).json();
+  assert.deepEqual(l.rows.map((r) => r.who).sort(), ["ours", "outside", "outside"]);
+  const page = await (await worker.fetch(new Request("https://donecheck.example/ledger"), env, {})).text();
+  assert.match(page, /<th>who<\/th>/); assert.match(page, />ours</);
+  // no OWN_KEY configured: nothing can be marked ours
+  const env2 = makeEnv();
+  await (await call(env2, { task: T, result: "s.length >= 12" }, { own: "" })).json();
+  const st2 = await (await worker.fetch(new Request("https://donecheck.example/api/stats"), env2, {})).json();
+  assert.equal(st2.split.own.checks, 0); assert.equal(st2.split.outside.checks, 1);
 });
