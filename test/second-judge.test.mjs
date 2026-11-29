@@ -17,6 +17,7 @@ const srv = http.createServer((req, res) => { let b = ""; req.on("data", (c) => 
   asked.push(miner);
   const v = plan[miner];
   if (v === "down") { res.writeHead(504); return res.end('{"error":"timeout"}'); }
+  if (v === "later") { plan[miner] = "satisfies"; res.writeHead(503); return res.end('{"error":"could not route this question now, try again later"}'); }
   res.writeHead(200, { "X-TELEGRAPH-RECEIPT": Buffer.from(JSON.stringify({ receipt_hash: "0x" + miner.padStart(64, "0"), amount_uusdc: 10000, intent, epoch_id: 9 })).toString("base64") });
   res.end(JSON.stringify({ miner_id: miner, cost_usd: 0.01, result: { verdict: v === "unclear" ? null : v, reason: `miner ${miner} says ${v}` } }));
 }); });
@@ -88,4 +89,21 @@ test("symmetric confirm (opt-in confirmFail / GG_CONFIRM_FAIL=1): a lone 'fails'
   assert.equal(d.verdict, "FIX"); assert.deepEqual(asked, ["302"]);
   d = await run({ 302: "fails" }, { secondJudge: false, confirmSubmit: true });    // default confirm mode: a lone fail is not re-asked
   assert.equal(d.verdict, "FIX"); assert.deepEqual(asked, ["302"]);
+});
+
+test("an 'unclear' answer (no verdict) is an abstain: pass + unclear asks the next Miner; pass/unclear/pass SUBMIT; pass/unclear/fail asks a 4th; abstains alone never SUBMIT", async () => {
+  let d = await run({ 302: "satisfies", 20260828: "unclear", 7442: "satisfies" }, { secondJudge: false, confirmSubmit: true });
+  assert.equal(d.verdict, "SUBMIT"); assert.deepEqual(asked, ["302", "20260828", "7442"]);
+  assert.match(d.reasons.join(" "), /judge panel \(3 Miners, 2 with a verdict\): pass, unclear \(abstain\), pass: majority pass/);
+  assert.ok(d.uncertainty.includes("a Miner gave no verdict (abstain)"));
+  d = await run({ 302: "satisfies", 20260828: "unclear", 7442: "fails", 76441: "fails" }, { secondJudge: false, confirmSubmit: true });
+  assert.equal(d.verdict, "FIX"); assert.deepEqual(asked, ["302", "20260828", "7442", "76441"]);
+  d = await run({ 302: "satisfies", 20260828: "unclear", 7442: "unclear", 76441: "down" }, { secondJudge: false, confirmSubmit: true });
+  assert.equal(d.verdict, "HOLD"); assert.match(d.reasons.join(" "), /no second verdict; HOLD/);
+});
+
+test("a Miner that answers 'try again later' is asked once more at the end", async () => {
+  process.env.GG_RETRY_LATER_MS = "10";
+  const d = await run({ 302: "satisfies", 20260828: "unclear", 7442: "later", 76441: "down" }, { secondJudge: false, confirmSubmit: true });
+  assert.equal(d.verdict, "SUBMIT"); assert.deepEqual(asked, ["302", "20260828", "7442", "76441", "7442"]);
 });

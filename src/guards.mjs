@@ -74,7 +74,7 @@ function decide(gate, input, verdict, reasons, evidence, extra = {}) {
   return d;
 }
 const lc = (s) => String(s ?? "").toLowerCase();
-export const POLICY = "v7"; // decisions record the policy version that made them
+export const POLICY = "v8"; // decisions record the policy version that made them
 
 /** Mission 09: triage a job lead found by the agent's heartbeat. */
 export async function scoutBounty({ url, sponsor, prizeUsd, label }) {
@@ -289,34 +289,48 @@ export function judgeClass(j) {
   const v = deliverVerdict(j, null, []).verdict;
   return v === "SUBMIT" ? "pass" : v === "FIX" ? "fail" : "unclear";
 }
-export const SECOND_JUDGES = (process.env.GG_SECOND_JUDGES || "302,20260828,7442,76441").split(",").map((x) => x.trim()).filter((x) => /^\d{1,12}$/.test(x));
+export const SECOND_JUDGES = (process.env.GG_SECOND_JUDGES || "302,20260828,7442,76441,71074").split(",").map((x) => x.trim()).filter((x) => /^\d{1,12}$/.test(x));
 
 /** Buys up to two more judgements from OTHER Miners (by id) and returns a majority decision; HOLD when there is no majority. */
 async function secondOpinion(task, result, first) {
-  const used = new Set([String(first.miner_id)]), votes = [judgeClass(first)], extra = [];
-  const askOne = async () => {
-    for (const id of SECOND_JUDGES) {
-      if (used.has(id)) continue; used.add(id);
-      try {
-        const r = await ask("TASK_EXECUTION_QUALITY_GENERAL", { task, result }, { purpose: "deliver-second", budget: JUDGE_BUDGET, minerId: id });
-        const e = { ok: true, intent: "TASK_EXECUTION_QUALITY_GENERAL", ...r, second: true };
-        extra.push(e); return e;
-      } catch (err) {
-        if (err.name === "BudgetError" || err.name === "EscrowFundsError") throw err;
-        extra.push({ ok: false, intent: "TASK_EXECUTION_QUALITY_GENERAL", miner_id: id, error: String(err.message || err).slice(0, 160), second: true,
-          ...(err.charged_uusdc ? { tried: [{ cost_usd: err.charged_uusdc / 1e6 }] } : {}) });
-      }
+  // Each judge votes pass / fail; an "unclear" answer (no verdict) is an ABSTAIN, not a vote: it never counts toward a SUBMIT and it
+  // does not block one either; we ask the next Miner instead (decided 29 Nov after the live task swap: Miner 20260828 answers with no
+  // verdict field, only a score, so every pass + unclear ended in HOLD). A Miner that answers "try again later" gets one retry at the end.
+  const used = new Set([String(first.miner_id)]), extra = [], labels = [], real = [];
+  const vote = (c) => { labels.push(c === "pass" || c === "fail" ? c : "unclear (abstain)"); if (c === "pass" || c === "fail") real.push(c); };
+  vote(judgeClass(first));
+  const later = [];
+  const askId = async (id) => {
+    try {
+      const r = await ask("TASK_EXECUTION_QUALITY_GENERAL", { task, result }, { purpose: "deliver-second", budget: JUDGE_BUDGET, minerId: id });
+      const e = { ok: true, intent: "TASK_EXECUTION_QUALITY_GENERAL", ...r, second: true };
+      extra.push(e); return e;
+    } catch (err) {
+      if (err.name === "BudgetError" || err.name === "EscrowFundsError") throw err;
+      const msg = String(err.message || err);
+      extra.push({ ok: false, intent: "TASK_EXECUTION_QUALITY_GENERAL", miner_id: id, error: msg.slice(0, 160), second: true,
+        ...(err.charged_uusdc ? { tried: [{ cost_usd: err.charged_uusdc / 1e6 }] } : {}) });
+      if (/try again later/i.test(msg) && !later.includes(id)) later.push(id);
+      return null;
     }
-    return null;
   };
-  const second = await askOne(); if (second) votes.push(judgeClass(second));
-  if (votes.length === 2 && votes[0] !== votes[1]) { const third = await askOne(); if (third) votes.push(judgeClass(third)); }
-  const count = (c) => votes.filter((v) => v === c).length, need = votes.length === 3 ? 2 : votes.length;
-  const winner = votes.length >= 2 && (count("pass") >= need ? "pass" : count("fail") >= need ? "fail" : null);
-  const line = `judge panel (${votes.length} Miners): ${votes.join(", ")}`;
+  const count = (c) => real.filter((v) => v === c).length;
+  const settled = () => count("pass") >= 2 || count("fail") >= 2 || real.length >= 3;
+  const queue = SECOND_JUDGES.filter((id) => !used.has(id));
+  for (const id of queue) { if (settled()) break; used.add(id); const e = await askId(id); if (e) vote(judgeClass(e)); }
+  for (const id of later.splice(0)) {
+    if (settled()) break;
+    await new Promise((r) => setTimeout(r, Number(process.env.GG_RETRY_LATER_MS ?? 3000)));
+    const e = await askId(id); if (e) vote(judgeClass(e));
+  }
+  const winner = count("pass") >= 2 ? "pass" : count("fail") >= 2 ? "fail" : null;
+  const answered = labels.length;
+  const line = `judge panel (${answered} Miners${answered !== real.length ? `, ${real.length} with a verdict` : ""}): ${labels.join(", ")}`;
   return { extra, decide: (reasons, uncertainty) => {
-    if (votes.length < 2) return { verdict: "HOLD", reasons: [...reasons, `${line}: no second Miner answered; HOLD (fail closed)`], uncertainty: [...uncertainty, "first judge not confirmed"] };
-    if (winner === "pass") return { verdict: "SUBMIT", reasons: [...reasons, `${line}: majority pass`], uncertainty: [...uncertainty, "judges disagreed; decided by majority"] };
+    if (answered < 2) return { verdict: "HOLD", reasons: [...reasons, `${line}: no second Miner answered; HOLD (fail closed)`], uncertainty: [...uncertainty, "first judge not confirmed"] };
+    if (real.length < 2) return { verdict: "HOLD", reasons: [...reasons, `${line}: no second verdict; HOLD (fail closed)`], uncertainty: [...uncertainty, "first judge not confirmed"] };
+    const notes = [...(new Set(real).size > 1 ? ["judges disagreed; decided by majority"] : []), ...(real.length !== answered ? ["a Miner gave no verdict (abstain)"] : [])];
+    if (winner === "pass") return { verdict: "SUBMIT", reasons: [...reasons, `${line}: majority pass`], uncertainty: [...uncertainty, ...notes] };
     if (winner === "fail") return { verdict: "FIX", reasons: [...reasons, `${line}: majority fails`], uncertainty };
     return { verdict: "HOLD", reasons: [...reasons, `${line}: no majority; HOLD`], uncertainty: [...uncertainty, "judges split"] };
   } };
