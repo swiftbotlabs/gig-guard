@@ -4,7 +4,7 @@
 
 **Testnet only.** Ethereum Sepolia escrow, Telegraph test USDC. No real money moves, and nothing here is production usage.
 
-Video of the current gates (captions only, testnet): https://apps.swiftbotlab.workers.dev/proof/gig-guard-donecheck.mp4. Public ledger: [`ledger.html`](ledger.html).
+Demo video (3:19, narrated, testnet): https://youtu.be/9Gi3UuIXaZk. Live public ledger of the hosted done-check (every judged check since 27 Nov, with a button that checks each receipt on the node): https://donecheck.swiftbotlab.workers.dev/ledger. The 18 Nov ledger of the 40-case regression run stays in [`ledger.html`](ledger.html).
 
 | Gate | Mission | What it buys from Telegraph | Free cross-check | Decisions |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ Prerequisites: Node.js 20+, and a **testnet-only** key with a Telegraph escrow b
 
 ```bash
 npm install
-npm test                                   # 71 tests against a fake node: no network, no funds
+npm test                                   # 73 tests against a fake node: no network, no funds
 cp .env.example .env && $EDITOR .env       # TELEGRAPH_PAYER_KEY=0x... (testnet only)
 set -a; . ./.env; set +a
 
@@ -144,7 +144,7 @@ Every case below is a test against a fake Telegraph node that speaks the real 40
 - [`docs/TUTORIAL-done-check.md`](docs/TUTORIAL-done-check.md): a paid done-check before your agent says "done", and how to measure it on your own cases.
 - `examples/fix-loop.mjs`: a FIX makes the agent redo the work, then the redone work is checked again (planted wrong total -> FIX -> recomputed -> SUBMIT, a receipt for each check). `--offline` runs it against a fake node; the live testnet run is in [`docs/FIX-LOOP.md`](docs/FIX-LOOP.md).
 - [`docs/M09-DEMOS.md`](docs/M09-DEMOS.md): Mission 09's five failure tests (stale local answer, no budget, failed payment, conflicting provider answer, permission for external effects), run offline with `node examples/m09-demos.mjs`.
-- [`eval/deliver/RESULTS.md`](eval/deliver/RESULTS.md): the deliver gate on 40 known-answer cases (testnet), with cost and latency per decision. One-click replay of every case (task, output, free check, paid judgement, receipts with a live check): https://apps.swiftbotlab.workers.dev/gig-guard/replay (built by `node eval/deliver/replay.mjs`).
+- [`eval/deliver/RESULTS.md`](eval/deliver/RESULTS.md): the deliver gate on 40 known-answer cases (testnet), with cost and latency per decision. One-click replay of every case of that 22-23 Nov run (task, output, free check, paid judgement, receipts with a live check): https://apps.swiftbotlab.workers.dev/gig-guard/replay (built by `node eval/deliver/replay.mjs`).
 - [`docs/compare.md`](docs/compare.md): our own run, 10 real decisions with and without paid answers.
 
 ## Privacy
@@ -193,7 +193,7 @@ Written up as found, with the workaround in the code:
 
 ## Tests
 
-`npm test` runs 71 tests (25 policy, 6 second-judge, 12 escrow rail, 13 hosted done-check, 3 integrations, 3 report, 4 review parser, 3 contract-fitting, 2 reward) against a fake Telegraph node that speaks the real 402 challenge, signed retry and receipt headers, plus a fake RPC and fake epoch blocks. Covered: each verdict of each gate, supplier fallback, empty and stale answers, a miner contradicted by the chain, consent given/declined/absent, reuse without a second charge, local-rule corroboration, receipt SETTLED/PENDING/MISMATCH, an exhausted escrow balance that stops a run without logging false HOLDs, a signed request that fails but may still be billed (issue #228: logged, counted by the cap and in the decision's cost), bad input refused before payment, and that public output never leaks sponsor names, wallets, links or claim text.
+`npm test` runs 73 tests (25 policy, 7 second-judge, 12 escrow rail, 14 hosted done-check, 3 integrations, 3 report, 4 review parser, 3 contract-fitting, 2 reward) against a fake Telegraph node that speaks the real 402 challenge, signed retry and receipt headers, plus a fake RPC and fake epoch blocks. Covered: each verdict of each gate, supplier fallback, empty and stale answers, a miner contradicted by the chain, consent given/declined/absent, reuse without a second charge, local-rule corroboration, receipt SETTLED/PENDING/MISMATCH, an exhausted escrow balance that stops a run without logging false HOLDs, a signed request that fails but may still be billed (issue #228: logged, counted by the cap and in the decision's cost), bad input refused before payment, and that public output never leaks sponsor names, wallets, links or claim text.
 
 ## Known limitations
 
