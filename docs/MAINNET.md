@@ -1,4 +1,15 @@
-# Mainnet readiness: where Gig Guard stands (checked 2026-11-23 22:26 UTC)
+# Mainnet readiness: where Gig Guard stands (last checked 2026-11-29 08:50 UTC)
+
+## Checklist (dated)
+| Item | Status | Checked | Evidence |
+|---|---|---|---|
+| Telegraph offers a mainnet payment route on the node we use | **No**: the 402 offers Base Sepolia (`eip155:84532`), Solana devnet and Sepolia escrow only | 2026-11-20, 2026-11-23, 2026-11-29 08:50 UTC | [`node-402-2026-11-29.json`](node-402-2026-11-29.json) (unpaid probe, signs nothing) |
+| Client works with a different node/network by configuration only | Yes (`TELEGRAPH_NODE`, `TELEGRAPH_NETWORK`, `config.assets`) | 2026-11-23 | steps below |
+| Payee pinned per network (no blind signing) | Yes, `src/escrowmsg.mjs` pins the Diamond + network; mainnet values to be taken from the node's own challenge | 2026-11-23 | step 3 below |
+| Spend caps that also hold on mainnet | Yes: $0.03 per call, $1.00 per day, failed-but-charged requests counted (issue #228), stop on an exhausted escrow | 2026-11-24 | tests in `test/` |
+| Dedicated low-balance mainnet key | Not created (nothing to pay yet) | 2026-11-29 | step 4 below |
+| A paid mainnet check | Not possible until the route exists | 2026-11-29 | the 402 above |
+
 
 Tracking issue: [#1 Mainnet: blocked on a Telegraph mainnet payment route](https://github.com/swiftbotlabs/gig-guard/issues/1).
 
