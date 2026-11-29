@@ -1,0 +1,27 @@
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-1 120.00, INV-2 80.50, INV-3 19.50.
+  expected: FIX then SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). the total row is incorrect (the sum should be 220.00, not 200.50)
+  check 2: HOLD  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, unclear: no majority; HOLD
+  outcome: HOLD after 2 check(s): no payment, a human looks
+
+  (not the expected path: recorded as is)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: 212F, 32F, 98.6F.
+  expected: SUBMIT, paid
+  check 1: HOLD  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, unclear: no majority; HOLD
+  outcome: HOLD after 1 check(s): no payment, a human looks
+
+  (not the expected path: recorded as is)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-7 5.00, INV-8 7.25.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.05 test USDC; results: eval/swap/swap-run.jsonl
