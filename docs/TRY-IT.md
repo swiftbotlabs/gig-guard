@@ -21,8 +21,8 @@ What you should see:
 - `report`: `my-report.md` is identical to [`cost-per-correct.md`](cost-per-correct.md) (12 paid answers, 5 verified correct, $0.024 per
   verified correct answer). `diff my-report.md docs/cost-per-correct.md` prints nothing.
 
-The same receipt check runs in the browser: open the [ledger of that 40-case run](https://apps.swiftbotlab.workers.dev/gig-guard/ledger) (18 Nov) and press
-**Check receipts live**. Checks made through the hosted done-check since 27 Nov are on its own live ledger: https://donecheck.swiftbotlab.workers.dev/ledger.
+The same check for every receipt of the hosted done-check (since 27 Nov), done on the node by the server and again by your browser:
+https://donecheck.swiftbotlab.workers.dev/ledger.
 
 ## 15 more minutes: make your own purchase (testnet)
 

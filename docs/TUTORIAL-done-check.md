@@ -101,7 +101,7 @@ GG_LEDGER=my.jsonl GG_REUSE=0 node eval/deliver/run.mjs    # stops at once (exit
 GG_LEDGER=my.jsonl node eval/deliver/score.mjs             # judge alone vs the gate, cost and latency per decision
 GG_LEDGER=my.jsonl node src/cli.mjs verify my-receipts.json
 ```
-Our run on 40 cases is in [`eval/deliver/RESULTS.md`](../eval/deliver/RESULTS.md). Every case can be replayed, with its receipts, at https://apps.swiftbotlab.workers.dev/gig-guard/replay.
+Our run on 40 cases is in [`eval/deliver/RESULTS.md`](../eval/deliver/RESULTS.md). Every case can be replayed, with its receipts: `node eval/deliver/replay.mjs`.
 
 ## What we learned
 - The judge's `score` is not a quality score: a correct "fails" came with score 10. Read the verdict, not the score.

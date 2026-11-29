@@ -6,6 +6,7 @@ import { challengeMessage } from "../src/escrowmsg.mjs";
 
 let mode = "ok", asks = 0;
 const srv = http.createServer((req, res) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
+  if (req.method === "GET") { res.writeHead(404, { "content-type": "application/json" }); return res.end('{"error":"no block recorded"}'); }   // receipt lookups from /ledger
   const { intent, params, max_budget_usdc } = JSON.parse(b); const price = Number(max_budget_usdc);
   res.setHeader("content-type", "application/json");
   if (!req.headers["x-payment"]) { res.writeHead(402); return res.end(JSON.stringify({ accepts: [{ scheme: "escrow", network: "eip155:11155111", payTo: "0x72a70e949362670bf8bcead24efc5b8f950aa08b", amount: String(price),
@@ -228,4 +229,20 @@ test("own vs outside: only the OWN_KEY secret marks a check as ours; stats and l
   await (await call(env2, { task: T, result: "s.length >= 12" }, { own: "" })).json();
   const st2 = await (await worker.fetch(new Request("https://donecheck.example/api/stats"), env2, {})).json();
   assert.equal(st2.split.own.checks, 0); assert.equal(st2.split.outside.checks, 1);
+});
+
+test("ledger page checks receipts on the node server-side, so a reader without JavaScript sees settled / not yet / unreachable", async () => {
+  const { ledgerPage, checkReceipts } = await import("../hosted/worker.mjs");
+  const h1 = "0x" + "a1".repeat(32), h2 = "0x" + "b2".repeat(32), h3 = "0x" + "c3".repeat(32);
+  const rows = [h1, h2, h3].map((h, i) => ({ ts: "2026-11-29T10:00:00Z", verdict: "SUBMIT", via: "web", who: "outside", miner_id: "302", epoch_id: 70 + i, receipt_hash: h }));
+  const fake = async (url) => {
+    if (url.includes(h1)) return new Response(JSON.stringify({ delivery: { receipt_hash: h1, miner_id: 4877 } }), { status: 200 });
+    if (url.includes(h2)) return new Response(JSON.stringify({ error: "no block recorded" }), { status: 404 });
+    throw new Error("down");
+  };
+  const checked = await checkReceipts(rows, "https://node.example", fake);
+  assert.deepEqual(checked, { [h1]: "settled, miner 4877", [h2]: "not yet in a block", [h3]: "node unreachable" });
+  const page = ledgerPage(rows, "https://node.example", checked, "2026-11-29T12:00:00Z");
+  assert.match(page, /settled, miner 4877/); assert.match(page, /not yet in a block/); assert.ok(!page.includes(">not checked<"));
+  assert.match(page, /checked on the node by this server when the page was built \(2026-11-29 12:00 UTC\)/);
 });

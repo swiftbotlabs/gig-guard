@@ -134,7 +134,7 @@ Nothing is re-run and nothing is paid. It prints one totals line:
 node src/cli.mjs verify
 ```
 
-`verify` asks the node whether each receipt is in its settled epoch block (`/v1/blocks/{epoch}/deliveries/{hash}`). The live ledger of the hosted done-check has the same check as a button in the browser: https://donecheck.swiftbotlab.workers.dev/ledger (the 18 Nov 40-case run: https://apps.swiftbotlab.workers.dev/gig-guard/ledger)
+`verify` asks the node whether each receipt is in its settled epoch block (`/v1/blocks/{epoch}/deliveries/{hash}`). The live ledger of the hosted done-check has the same check as a button in the browser: https://donecheck.swiftbotlab.workers.dev/ledger
 
 ---
 

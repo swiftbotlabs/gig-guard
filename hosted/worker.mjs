@@ -114,9 +114,22 @@ export function ledgerRow(rec, via, own = null) {
   return { ts: new Date().toISOString(), verdict: v, intent: i, miner_id: /^\d{1,12}$/.test(m) ? m : null, epoch_id: e, receipt_hash: h.toLowerCase(), via, who: own === null ? "before split" : own ? "ours" : "outside" };
 }
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-export function ledgerPage(rows, node) {
+/** Server-side receipt check for the ledger page (so a reader without JavaScript sees the node's answer too). At most `max` rows,
+ *  newest first, in parallel, 4 s each (Workers allow 50 subrequests). Returns receipt_hash -> status text, checked_at. */
+export async function checkReceipts(rows, node, fetchImpl = fetch, max = 40) {
+  const out = {}, pick = rows.slice(-max);
+  await Promise.all(pick.map(async (r) => {
+    try {
+      const res = await fetchImpl(`${node}/v1/blocks/${r.epoch_id}/deliveries/${r.receipt_hash}`, { signal: AbortSignal.timeout(4000) });
+      if (res.ok) { const j = await res.json(); out[r.receipt_hash] = j?.delivery?.receipt_hash === r.receipt_hash ? `settled, miner ${j.delivery.miner_id ?? "?"}` : "answer did not match"; }
+      else out[r.receipt_hash] = res.status === 404 ? "not yet in a block" : `HTTP ${res.status}`;
+    } catch { out[r.receipt_hash] = "node unreachable"; }
+  }));
+  return out;
+}
+export function ledgerPage(rows, node, checked = {}, checkedAt = null) {
   const tr = rows.map((r) => `<tr><td>${esc(r.ts.slice(0, 16).replace("T", " "))}Z</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td><td>${esc(r.via)}</td><td>${esc(r.who || "before split")}</td><td>${esc(r.miner_id ?? "")}</td><td>${esc(r.epoch_id)}</td>`
-    + `<td><a class="h" href="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}" data-u="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}">${esc(r.receipt_hash.slice(0, 10))}…${esc(r.receipt_hash.slice(-6))}</a></td><td class="s">not checked</td></tr>`).join("");
+    + `<td><a class="h" href="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}" data-u="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}">${esc(r.receipt_hash.slice(0, 10))}…${esc(r.receipt_hash.slice(-6))}</a></td><td class="s">${esc(checked[r.receipt_hash] || "checked in your browser")}</td></tr>`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>done-check ledger</title><style>
 :root{color-scheme:light dark;--fg:#16181c;--mut:#5b616b;--bg:#fff;--ln:#e2e5ea;--ok:#13795b;--bad:#b42318;--hold:#9a6700}
 @media (prefers-color-scheme:dark){:root{--fg:#eef0f3;--mut:#a3a9b3;--bg:#111317;--ln:#2a2e35;--ok:#4cc38a;--bad:#ff8a80;--hold:#f5c451}}
@@ -126,7 +139,7 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln);white-sp
 .SUBMIT{color:var(--ok)}.FIX{color:var(--bad)}.HOLD{color:var(--hold)}.v{font-weight:700}.s{color:var(--mut)}button{font:inherit;padding:6px 12px;margin:0 0 12px}</style></head><body><main>
 <h1>done-check ledger</h1>
 <p>Every judged check made through this hosted service since the ledger was added (27 Nov 2026): verdict, the Telegraph receipt and where to verify it on the node. Testnet only (Ethereum Sepolia escrow, test USDC). No task text, result, address or connection is stored. Checks made before 27 Nov are listed in the project's evidence files. The node answers 200 for a receipt once its epoch block is recorded.</p>
-<p>Each receipt is checked on the node when this page opens (your browser asks the node directly).</p><button id="c">Check again</button>
+<p>Each receipt was checked on the node by this server when the page was built${checkedAt ? ` (${esc(checkedAt.slice(0, 16).replace("T", " "))} UTC)` : ""}, and your browser checks it again on the node directly when the page opens.</p><button id="c">Check again</button>
 <div class="wrap"><table><thead><tr><th>time (UTC)</th><th>verdict</th><th>client</th><th>who</th><th>miner</th><th>epoch</th><th>receipt</th><th>on the node</th></tr></thead><tbody>${tr || '<tr><td colspan="8">No judged checks recorded yet.</td></tr>'}</tbody></table></div>
 <p>Raw JSON: <a href="/api/ledger">/api/ledger</a>. Try a check: <a href="/">the done-check page</a>.</p>
 <script>const ck=async()=>{for(const a of document.querySelectorAll("a.h")){const s=a.closest("tr").querySelector(".s");s.textContent="checking…";
@@ -324,7 +337,11 @@ export default {
       try { return json(await bud(env, "ledger"), 200, { "access-control-allow-origin": "*", "cache-control": "no-store" }); } catch { return json({ error: "unavailable" }, 503); }
     }
     if (u.pathname === "/ledger" && (request.method === "GET" || request.method === "HEAD")) {
-      try { const l = await bud(env, "ledger"); return new Response(ledgerPage(l.rows, env.TELEGRAPH_NODE || "https://devnode.telegraphprotocol.com"), { headers: { "content-type": "text/html; charset=utf-8", ...SEC } }); }
+      try {
+        const l = await bud(env, "ledger"), node = env.TELEGRAPH_NODE || "https://devnode.telegraphprotocol.com";
+        const checked = request.method === "GET" ? await checkReceipts(l.rows, node, fetchImpl) : {};
+        return new Response(ledgerPage(l.rows, node, checked, new Date().toISOString()), { headers: { "content-type": "text/html; charset=utf-8", ...SEC } });
+      }
       catch { return json({ error: "unavailable" }, 503); }
     }
     if (u.pathname === "/api/budget" && request.method === "GET") {

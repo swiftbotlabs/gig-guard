@@ -35,7 +35,7 @@ footer{color:var(--mut);font-size:.85rem;margin-top:18px}a{color:var(--acc)}
 <p class="mut">Don't paste secrets or personal data: the text goes to Telegraph Miners for judging. Nothing you paste is stored by this page. <span id="budget"></span></p>
 </div>
 <div class="card" id="out" hidden aria-live="polite"></div>
-<footer>Gig Guard, by Swift Bot Labs. Code and the 40-case evaluation: <a href="https://github.com/swiftbotlabs/gig-guard">github.com/swiftbotlabs/gig-guard</a>. Replay of every evaluated case: <a href="https://apps.swiftbotlab.workers.dev/gig-guard/replay">gig-guard/replay</a>. Limits: 5 checks per connection per day, a small shared daily testnet budget; when it is used up the check says so and spends nothing.</footer>
+<footer>Gig Guard, by Swift Bot Labs. Code and the 40-case evaluation: <a href="https://github.com/swiftbotlabs/gig-guard">github.com/swiftbotlabs/gig-guard</a>. Every judged check made here, with its receipt checked on the node: <a href="/ledger">the ledger</a>. Limits: 5 checks per connection per day, a small shared daily testnet budget; when it is used up the check says so and spends nothing.</footer>
 <script>
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const EX={task:"Write a one-line JavaScript expression that is true when the string s has at least 12 characters.",good:"s.length >= 12",bad:"s.length > 12"};
