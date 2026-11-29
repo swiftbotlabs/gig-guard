@@ -268,10 +268,13 @@ export async function deliverCheck({ task, result, patch, mustInclude = [], name
     ev.push(...panel.extra);
     ({ verdict, reasons, uncertainty } = panel.decide(reasons, uncertainty));
   }
-  // Confirm a pass (DEFAULT since 26 Nov, strict): a SUBMIT needs a second Miner to agree. Added 25 Nov after the outsider (LLMBar) run, where a single
-  // lenient "satisfies" let worse outputs through. 2 passes -> SUBMIT; a split goes to a third Miner (majority); nobody else answers -> HOLD.
+  // Confirm mode (DEFAULT since 26 Nov, strict): a SUBMIT needs a second Miner to agree. Added 25 Nov after the outsider (LLMBar) run, where a single
+  // lenient "satisfies" let worse outputs through. Since 29 Nov it is symmetric (judge to-do): a first "fails" is confirmed the same way, so one harsh
+  // Miner can't send a good result back alone. 2 agreeing -> that verdict; a split goes to a third Miner (2 of 3); nobody else answers -> HOLD.
   const wantConfirm = confirmSubmit ?? process.env.GG_CONFIRM_SUBMIT !== "0"; // default ON since 26 Nov; GG_CONFIRM_SUBMIT=0 turns it off
-  if (wantConfirm && !patch && !missing.length && ev[0].ok && judgeClass(ev[0]) === "pass") {
+  const firstClass = ev[0].ok ? judgeClass(ev[0]) : "none";
+  const alreadyPaneled = ev.some((e) => e.second);
+  if (wantConfirm && !alreadyPaneled && !patch && !missing.length && ev[0].ok && (firstClass === "pass" || firstClass === "fail")) {
     const panel = await secondOpinion(task, result, ev[0]);
     ev.push(...panel.extra);
     ({ verdict, reasons, uncertainty } = panel.decide(reasons, uncertainty));
