@@ -1,0 +1,2 @@
+stop: escrow balance exhausted at llmbar-027ca771/good (balance 10000000 μUSDC, unbilled 10000000, short 10000). Deposit at least 400000 μUSDC (LedgerFacet.depositUSDC), wait for the next ledger block, rerun; decided cases are skipped.
+{"spent_usd":0}
