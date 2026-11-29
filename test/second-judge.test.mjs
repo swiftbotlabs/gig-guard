@@ -75,15 +75,17 @@ test("GG_FIRST_MINER pins the first judgement to that Miner (routed ask); unset 
   await run({ 302: "fails" }, { secondJudge: false }); assert.deepEqual(asked, ["302"]);
 });
 
-test("confirm mode is symmetric (29 Nov): a lone 'fails' is confirmed too; fail/fail FIX, fail/pass/pass SUBMIT, fail/pass/fail FIX, fail + nobody HOLD", async () => {
-  let d = await run({ 302: "fails", 20260828: "fails" }, { secondJudge: false, confirmSubmit: true });
+test("symmetric confirm (opt-in confirmFail / GG_CONFIRM_FAIL=1): a lone 'fails' is confirmed too; fail/fail FIX, fail/pass/pass SUBMIT, fail/pass/fail FIX, fail + nobody HOLD; default stays pass-only", async () => {
+  let d = await run({ 302: "fails", 20260828: "fails" }, { secondJudge: false, confirmSubmit: true, confirmFail: true });
   assert.equal(d.verdict, "FIX"); assert.deepEqual(asked, ["302", "20260828"]);
-  d = await run({ 302: "fails", 20260828: "satisfies", 7442: "satisfies" }, { secondJudge: false, confirmSubmit: true });
+  d = await run({ 302: "fails", 20260828: "satisfies", 7442: "satisfies" }, { secondJudge: false, confirmSubmit: true, confirmFail: true });
   assert.equal(d.verdict, "SUBMIT"); assert.deepEqual(asked, ["302", "20260828", "7442"]);
-  d = await run({ 302: "fails", 20260828: "satisfies", 7442: "fails" }, { secondJudge: false, confirmSubmit: true });
+  d = await run({ 302: "fails", 20260828: "satisfies", 7442: "fails" }, { secondJudge: false, confirmSubmit: true, confirmFail: true });
   assert.equal(d.verdict, "FIX");
-  d = await run({ 302: "fails", 20260828: "down", 7442: "down", 76441: "down" }, { secondJudge: false, confirmSubmit: true });
+  d = await run({ 302: "fails", 20260828: "down", 7442: "down", 76441: "down" }, { secondJudge: false, confirmSubmit: true, confirmFail: true });
   assert.equal(d.verdict, "HOLD"); assert.match(d.reasons.join(" "), /no second Miner answered/);
   d = await run({ 302: "fails" }, { secondJudge: false });                         // GG_CONFIRM_SUBMIT=0: single judge, a lone fail is FIX
+  assert.equal(d.verdict, "FIX"); assert.deepEqual(asked, ["302"]);
+  d = await run({ 302: "fails" }, { secondJudge: false, confirmSubmit: true });    // default confirm mode: a lone fail is not re-asked
   assert.equal(d.verdict, "FIX"); assert.deepEqual(asked, ["302"]);
 });

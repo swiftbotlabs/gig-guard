@@ -249,7 +249,7 @@ export const DELIVER_LIMIT = Number(process.env.GG_DELIVER_LIMIT || 2000); // ch
 export const JUDGE_BUDGET = Math.min(Number(process.env.GG_JUDGE_BUDGET || 10000), config.maxPerCall);
 
 /** Mission 09 (Personal Agent): may the agent report this task as done? */
-export async function deliverCheck({ task, result, patch, mustInclude = [], name = "deliverable", secondJudge, confirmSubmit } = {}) {
+export async function deliverCheck({ task, result, patch, mustInclude = [], name = "deliverable", secondJudge, confirmSubmit, confirmFail } = {}) {
   if (!task || !String(task).trim() || !result || !String(result).trim()) throw new Error("task and result are both required");
   const input = { name, task_chars: String(task).length, result_chars: String(result).length, patch: patch ? String(patch).slice(0, 200) : undefined };
   const missing = mustInclude.filter((m) => !String(result).includes(m));
@@ -269,12 +269,13 @@ export async function deliverCheck({ task, result, patch, mustInclude = [], name
     ({ verdict, reasons, uncertainty } = panel.decide(reasons, uncertainty));
   }
   // Confirm mode (DEFAULT since 26 Nov, strict): a SUBMIT needs a second Miner to agree. Added 25 Nov after the outsider (LLMBar) run, where a single
-  // lenient "satisfies" let worse outputs through. Since 29 Nov it is symmetric (judge to-do): a first "fails" is confirmed the same way, so one harsh
-  // Miner can't send a good result back alone. 2 agreeing -> that verdict; a split goes to a third Miner (2 of 3); nobody else answers -> HOLD.
+  // lenient "satisfies" let worse outputs through. 2 agreeing -> SUBMIT; a split goes to a third Miner (2 of 3); nobody else answers -> HOLD.
+  // Symmetric variant (GG_CONFIRM_FAIL=1, opt-in): a first "fails" is confirmed the same way. Measured 29 Nov on the frozen LLMBar set (SYM-RESULTS.md):
+  // fewer good results sent back (7 -> 2 of 30) but more weaker ones submitted (4 -> 6 of 30), more HOLDs and twice the cost, so it is NOT the default.
   const wantConfirm = confirmSubmit ?? process.env.GG_CONFIRM_SUBMIT !== "0"; // default ON since 26 Nov; GG_CONFIRM_SUBMIT=0 turns it off
   const firstClass = ev[0].ok ? judgeClass(ev[0]) : "none";
   const alreadyPaneled = ev.some((e) => e.second);
-  if (wantConfirm && !alreadyPaneled && !patch && !missing.length && ev[0].ok && (firstClass === "pass" || firstClass === "fail")) {
+  if (wantConfirm && !alreadyPaneled && !patch && !missing.length && ev[0].ok && (firstClass === "pass" || (firstClass === "fail" && (confirmFail ?? process.env.GG_CONFIRM_FAIL === "1")))) {
     const panel = await secondOpinion(task, result, ev[0]);
     ev.push(...panel.extra);
     ({ verdict, reasons, uncertainty } = panel.decide(reasons, uncertainty));
