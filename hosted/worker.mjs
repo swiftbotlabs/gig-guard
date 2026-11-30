@@ -301,7 +301,9 @@ async function mcp(request, env, fetchImpl, ctx) {
       if (m.params?.name !== "done_check") return err(-32602, "unknown tool");
       const a = m.params.arguments || {};
       const inner = new Request(`${u.origin}/api/check`, { method: "POST", headers: { "content-type": "application/json",
-        "cf-connecting-ip": request.headers.get("cf-connecting-ip") || "", "x-donecheck-client": "donecheck-mcp-remote/0.1.0" },
+        "cf-connecting-ip": request.headers.get("cf-connecting-ip") || "", "x-donecheck-client": "donecheck-mcp-remote/0.1.0",
+        // our own runs through MCP (Hermes/OpenClaw cron demos) must count as ours, not outside: pass the own header through
+        ...(request.headers.get("x-donecheck-own") ? { "x-donecheck-own": request.headers.get("x-donecheck-own") } : {}) },
         body: JSON.stringify({ task: a.task, result: a.result, mustInclude: a.mustInclude ?? [] }) });
       const r = await check(inner, env, fetchImpl, ctx);
       const v = await r.json();

@@ -246,3 +246,15 @@ test("ledger page checks receipts on the node server-side, so a reader without J
   assert.match(page, /settled, miner 4877/); assert.match(page, /not yet in a block/); assert.ok(!page.includes(">not checked<"));
   assert.match(page, /checked on the node by this server when the page was built \(2026-11-29 12:00 UTC\)/);
 });
+
+test("an own check through /mcp counts as ours (the x-donecheck-own header is passed to the inner check); without it, outside", async () => {
+  mode = "ok";
+  const env = makeEnv({ OWN_KEY: "k-" + "7".repeat(20) });
+  const mcpCall = (own, ip) => worker.fetch(new Request("https://donecheck.example/mcp", { method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "cf-connecting-ip": ip, ...(own ? { "x-donecheck-own": own } : {}) },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "done_check", arguments: { task: T, result: "s.length >= 12" } } }) }), env, {});
+  await (await mcpCall(env.OWN_KEY, "203.0.113.21")).text();
+  await (await mcpCall(null, "203.0.113.22")).text();
+  const st = await (await worker.fetch(new Request("https://donecheck.example/api/stats"), env, {})).json();
+  assert.equal(st.split.own.checks, 1); assert.equal(st.split.outside.checks, 1);
+});
