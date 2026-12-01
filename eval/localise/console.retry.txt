@@ -1,0 +1,7 @@
+2026-12-01T21:18:28.016Z ad-es-price/good SUBMIT $0.03
+2026-12-01T21:18:35.293Z ad-es-price/bad FIX $0.01
+2026-12-01T21:18:59.922Z ad-fr-disclaimer/good SUBMIT $0.03
+2026-12-01T21:19:07.892Z ad-fr-disclaimer/bad FIX $0.01
+2026-12-01T21:19:14.972Z ad-de-claim/good FIX $0.01
+2026-12-01T21:19:28.869Z ad-ja-age/good SUBMIT $0.02
+{"spent_usd":0.11}
