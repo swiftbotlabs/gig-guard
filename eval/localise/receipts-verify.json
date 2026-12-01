@@ -1,0 +1,156 @@
+{
+  "total": 21,
+  "settled": 0,
+  "pending": 6,
+  "mismatch": 0,
+  "other": 15,
+  "receipts": [
+    {
+      "intent": "LLM_OUTPUT_EVALUATION_GENERAL",
+      "receipt_hash": "0x8a5a998bc6b750b60d7a47126966c976a5c2c85a9bae48abc61a83ef12ac1787",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0xb22aa53a5f9286663ce3db1ead5b61fc7534006521d07ad6e8b92bc211139810",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x4e8773694b7e2f0e5c0eaac4ae3c8b09dcd114988acedeb7064f95e475e5d236",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x4c9d06f6d77f12e51ed1f92dd719ea1ef94d86b4e6b84ec2a6715756c3da1718",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x16b642ece7d617fc5df9f5680aff84ba0ddd70bc89907b428518d76d1f731f61",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x82eecf714b7ca8d0ac5962dbc98daee867faae8c4b54737a2b32746b3c567bae",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0xe243f46f38160800d7a0326486bfe9431f05bfd1d1aee3c40d656b4c5ffa2efe",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x855a69a4c897d20b289f0c68f3f1a365f04bf92bca2b37aabe10863df1d3c9da",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x79558193191146b4f9c83f80d1b6a48e6a22be06e0323937d89f124fe07505c4",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x181a9e28a416239861014b599de415808aae2a97a579ca757a7153ec6dcd7a85",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x50eda1e68b8e58ede0b95b024082a3c621fc1c882c8d8bafd11aeb0987a2a313",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x0801b779a6cfb0b02e08d2dcd2d42e6fba832e565541bfca178e07a4632725b9",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x727e4c54cac8018b256279eb46c19de47b2aa14566d37da30996239879a6b7f8",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x12cedb3adf6e3a0ce26f251423e2509559178eee33ebfeef4d6b5a21524e216c",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x922637205dace4c8864ded27f80c526d5434f57d0499c67a9be5af9e1298d0e1",
+      "epoch_id": 96,
+      "status": "UNREACHABLE",
+      "note": "fetch failed"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0xcbe2f5ffced6623b4f760446275ae2912fbc73ff934835fe0759a3445653ff43",
+      "epoch_id": 96,
+      "status": "PENDING",
+      "note": "no block recorded for this epoch"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x795d9175087ca3aeb48260842dba90957d041301e1622d04fe3f8237f6ab11a5",
+      "epoch_id": 96,
+      "status": "PENDING",
+      "note": "no block recorded for this epoch"
+    },
+    {
+      "intent": "LLM_OUTPUT_EVALUATION_GENERAL",
+      "receipt_hash": "0xe4d17977a980126f82ed381e13a26bf7f92f90ea548c367cf463d633e98de4a2",
+      "epoch_id": 96,
+      "status": "PENDING",
+      "note": "no block recorded for this epoch"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0xa4a71da0a56d8aa3fa1bb0b5bb009f44d589060a8dd89362baa766b4ff319e9a",
+      "epoch_id": 96,
+      "status": "PENDING",
+      "note": "no block recorded for this epoch"
+    },
+    {
+      "intent": "TASK_EXECUTION_QUALITY_GENERAL",
+      "receipt_hash": "0x028cd1aad94ed11ca75110b48e289554fe6ea3768635aac8a6653dd86f958624",
+      "epoch_id": 96,
+      "status": "PENDING",
+      "note": "no block recorded for this epoch"
+    },
+    {
+      "intent": "LLM_OUTPUT_EVALUATION_GENERAL",
+      "receipt_hash": "0x8a318c0cf1b35449fba5d66eae665a184c61db76e8feecef5a49c3cc044710a7",
+      "epoch_id": 96,
+      "status": "PENDING",
+      "note": "no block recorded for this epoch"
+    }
+  ]
+}

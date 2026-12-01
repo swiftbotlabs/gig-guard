@@ -1,0 +1,13 @@
+{
+ "cases": 20,
+ "decided": 20,
+ "good": 10,
+ "good_accepted": 6,
+ "bad": 10,
+ "bad_submitted": 0,
+ "bad_stopped_by_judge": 7,
+ "bad_held": 3,
+ "cost_usd": 0.36,
+ "paid_answers": 21,
+ "cost_per_accepted_usd": 0.06
+}
