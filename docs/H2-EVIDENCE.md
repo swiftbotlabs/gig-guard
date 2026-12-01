@@ -20,7 +20,7 @@ Two assistants settle a task (Mission 09 route 3), live on testnet, 29 Nov:
 - Runs 1-2 held both paying tasks (fail closed): one Miner answered with no verdict and the others were down, and the old rule counted that as a vote against. That is the v8 change above. All three runs are in the repo: eval/swap/RESULTS.md (https://github.com/swiftbotlabs/gig-guard/blob/5d7aa5e/eval/swap/RESULTS.md).
 - Limits: B's work is deterministic code (a controlled exchange); one run under v8, 2 paid tasks, is an example, not a rate.
 
-Inside the agents people already run (use cases #19, #20 and #21):
+Inside the agents people already run (use cases #19, #20 and #21; #36 further down):
 
 The organisers' Use Cases thread lists #19 "Native Telegraph Integration" (OpenClaw / Hermes), #20 "Independent Agent Task Verification" and #21 "Continuous Autonomous Intelligence". All three are part of this Mission 09 entry.
 
@@ -35,6 +35,13 @@ Limits: 11 calls is a small sample, and one model turn per framework is an examp
 - A Hermes Agent turn every hour on our server, no human in the loop: it discovers the Intents it needs from the node's live catalogue (CRYPTO_PRICE_USD, WALLET_BALANCE_CHECK_GENERAL, NEWS_SEARCH_GENERAL), buys within an authorised budget (0.06 test USDC a cycle, 0.50 a day, on top of the client's hard caps), checks each paid answer against a free source, and writes an alert only on a significant change.
 - 21 cycles, 30 Nov 11:43Z to 1 Dec 07:38Z; 97 paid answers from 13 Miners, 0.97 test USDC; receipts on the node: 92 settled, 5 pending, 0 mismatched. 15 of 95 checked answers disagreed with the free source and were dropped (a wrong-token balance from one Miner in each of its 7 answers on 30 Nov, one wrong-asset price, and 7 rounded balances under our exact-match rule). The daily cap stopped 9 buys on 30 Nov. 2 alerts (SOL +2.74%, ETH +1.6%), each with its receipt.
 - Limits: one watchlist (3 prices, 2 balances of a public exchange wallet), testnet payments; a gap from 11:54Z to 15:20Z on 30 Nov when our loop died and the VM rebooted. Raw log and results: https://github.com/swiftbotlabs/gig-guard/blob/809ede1/eval/uc21/RESULTS.md
+
+#36 Commercial Media Localisation & Production Intelligence (ByteDance), the verification half only (testnet payments):
+- The brief asks to "verify that localised content accurately represents the original material" and to measure correction rates, accepted deliverables and cost per usable asset. Gig Guard's deliver gate is that check. We did NOT use a ByteDance model: the production half of #36 is not built.
+- Set: 10 ad and notice localisations into 7 languages (Spanish, French, German, Italian, Portuguese, Chinese, Japanese), each once correct and once with a planted commercial defect (a changed price, a changed date, a dropped "do not", inches relabelled as cm, a changed product name, euros instead of Swiss francs, added "organic / free delivery" claims, a dropped legal line, 20% off written as 80% off, "under 12" written as "12 and over"). Truth by construction; we wrote the set.
+- Result: 0 of 10 defects accepted (the paid judge said fails on 9, the 10th was held for a human), 9 of 10 correct localisations accepted (1 false alarm sent back), $0.32 test USDC for 32 paid answers ($0.036 per accepted localisation). The first run hit node timeouts on 6 cases; only those were retried, and both ledgers are published. Receipts of the first run: 21 of 21 settled.
+- Limits: our own 20 cases, one run; it shows the check works on clear commercial errors, not how it does on subtle tone or cultural fit.
+- Cases, raw run, ledgers, receipts: eval/localise/ (RESULTS.md).
 
 The same app, three more missions, each with its own gate and its own result (testnet payments):
 - Mission 14, Web3 Native and DeFi, Route 3 (vulnerability triage, gate ship): 129 public contracts with known labels (107 SmartBugs Curated vulnerable, 22 audited OpenZeppelin). Caught 92 of the vulnerable ones that got a review, missed 0; 7 false alarms and 8 passes on the audited ones; 22 held because no review could be bought (availability, not accuracy, and never shipped). $2.02 test USDC, $0.020 per right decision; 201 of 202 receipts SETTLED on the node. Simulated reward logic (no money moves): a reward is auto-approved only when a deterministic local rule confirms the Miner's finding. Reproduce from the published ledger: GG_LEDGER=eval/scale/ledger.public.jsonl node eval/scale/score.mjs. https://github.com/swiftbotlabs/gig-guard/blob/becbeeb/eval/scale/RESULTS.md
