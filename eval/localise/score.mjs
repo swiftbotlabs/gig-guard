@@ -43,7 +43,9 @@ t.cost_per_accepted_usd = t.good_accepted ? +(t.cost_usd / t.good_accepted).toFi
 let rv = null;
 try { rv = JSON.parse(fs.readFileSync(new URL("./receipts-verify.json", import.meta.url), "utf8")); } catch {}
 let rvLine = "- Receipts: run `node src/cli.mjs verify eval/localise/receipts-verify.json` with this GG_LEDGER.";
-if (rv) { const s = { ...rv }; delete s.receipts; rvLine = `- Receipts: ${JSON.stringify(s)} (receipts-verify.json).`; }
+if (rv) { const s = { ...rv }; delete s.receipts; rvLine = `- Receipts, first run: ${JSON.stringify(s)} (receipts-verify.json).`; }
+let rv2 = null; try { rv2 = JSON.parse(fs.readFileSync(new URL("./receipts-verify.retry.json", import.meta.url), "utf8")); } catch {}
+if (rv2) { const s = { ...rv2 }; delete s.receipts; rvLine += `\n- Receipts, retry: ${JSON.stringify(s)} (receipts-verify.retry.json).`; }
 const md = [
   "# Use case #36 (localisation), the verification half: known-answer run", "",
   "> Scope, plainly: 10 ad and notice localisations into 7 languages that WE wrote, each once correct and once with a planted commercial",
@@ -52,7 +54,7 @@ const md = [
   `- Decided: ${t.decided} of ${t.cases}.`,
   `- Planted defects sent back (FIX or HOLD): ${t.bad - t.bad_submitted} of ${t.bad} (the paid judge said fails on ${t.bad_stopped_by_judge}; held because the answer was not a clear pass: ${t.bad_held}). Defects accepted: ${t.bad_submitted}.`,
   `- Correct localisations accepted: ${t.good_accepted} of ${t.good}.`,
-  `- No paid answer came back on ${t.no_answer_cases} cases (the requests to the Telegraph node timed out: ${t.timeouts} ETIMEDOUT errors in the ledger); the gate held those (fail closed), so they count as neither a catch by the judge nor an acceptance. Pairs where the judge answered both versions: ${t.pairs_answered} of ${t.pairs}.`,
+  t.no_answer_cases ? `- No paid answer came back on ${t.no_answer_cases} cases (requests to the Telegraph node timed out); the gate held those (fail closed), so they count as neither a catch by the judge nor an acceptance. Pairs where the judge answered both versions: ${t.pairs_answered} of ${t.pairs}.` : `- Every case ended with a paid answer (pairs answered: ${t.pairs_answered} of ${t.pairs}). The first run hit ${t.timeouts} request timeouts to the Telegraph node; the cases left without an answer were retried (below).`,
   `- Cost: $${t.cost_usd} test USDC for ${t.paid_answers} paid answers; per accepted deliverable: ${t.cost_per_accepted_usd === null ? "n/a" : "$" + t.cost_per_accepted_usd}.`,
   retried.length ? `- Retried after a timeout (first attempt had no paid answer; answered cases were never re-run): ${retried.join(", ")}. Both ledgers are published.` : "",
   rvLine, "",

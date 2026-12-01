@@ -7,10 +7,11 @@
 - Decided: 20 of 20.
 - Planted defects sent back (FIX or HOLD): 10 of 10 (the paid judge said fails on 9; held because the answer was not a clear pass: 1). Defects accepted: 0.
 - Correct localisations accepted: 9 of 10.
-- No paid answer came back on 0 cases (the requests to the Telegraph node timed out: 15 ETIMEDOUT errors in the ledger); the gate held those (fail closed), so they count as neither a catch by the judge nor an acceptance. Pairs where the judge answered both versions: 10 of 10.
+- Every case ended with a paid answer (pairs answered: 10 of 10). The first run hit 15 request timeouts to the Telegraph node; the cases left without an answer were retried (below).
 - Cost: $0.32 test USDC for 32 paid answers; per accepted deliverable: $0.0356.
 - Retried after a timeout (first attempt had no paid answer; answered cases were never re-run): ad-es-price/good, ad-es-price/bad, ad-fr-disclaimer/good, ad-fr-disclaimer/bad, ad-de-claim/good, ad-ja-age/good. Both ledgers are published.
-- Receipts: {"total":21,"settled":21,"pending":0,"mismatch":0,"other":0} (receipts-verify.json).
+- Receipts, first run: {"total":21,"settled":21,"pending":0,"mismatch":0,"other":0} (receipts-verify.json).
+- Receipts, retry: {"total":11,"settled":0,"pending":11,"mismatch":0,"other":0} (receipts-verify.retry.json).
 
 | case | truth | judge alone | gate | planted defect |
 |---|---|---|---|---|
