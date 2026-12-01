@@ -134,12 +134,12 @@
       "spend": 0.92,
       "tp": 81,
       "fn": 3,
-      "fp": 1,
-      "tn": 7,
+      "fp": 0,
+      "tn": 8,
       "held": 0,
       "empty": 0,
-      "right": 88,
-      "usd_per_right": 0.0105
+      "right": 89,
+      "usd_per_right": 0.0103
     },
     {
       "intent": "CODE_REVIEW_GENERAL",

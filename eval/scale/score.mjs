@@ -8,6 +8,8 @@ import { localFindings } from "../../src/guards.mjs";
 
 const man = JSON.parse(fs.readFileSync(new URL("./manifest.json", import.meta.url), "utf8"));
 const byName = new Map(man.items.map((x) => [x.name, x]));
+// The public ledger shortens addresses (0x1234…abcd), contract file names included: map those back so the public file gives the same table.
+for (const x of man.items) { const pub = x.name.replace(/0x[0-9a-fA-F]{40}/g, (h) => `${h.slice(0, 6)}…${h.slice(-4)}`); if (pub !== x.name && !byName.has(pub)) byName.set(pub, x); }
 const L = readLedger();
 const all = L.filter((x) => x.kind === "decision" && x.gate === "ship" && byName.has(x.input?.name));
 const last = new Map(); for (const d of all) last.set(d.input.name, d);   // latest decision per contract
@@ -65,6 +67,7 @@ const md = [
   ...(rerun ? [`${rerun} contracts held in the first pass were run again after the gate learned to fit the review Intents' 2,000-character input limit (comments removed, code never cut); the tables use each contract's latest decision, and every earlier decision stays in the ledger.`, ""] : []),
   `Spend $${out.spend_usd.toFixed(2)} test USDC on Telegraph testnet. Requests ${requests}, answered and paid ${paid}, failed with no charge ${requests - paid}. Answer latency p50 ${(q(0.5) / 1000).toFixed(1)} s, p95 ${(q(0.95) / 1000).toFixed(1)} s.`, "",
   `**Cost per right gate decision: ${out.usd_per_right_gate_decision == null ? "n/a" : "$" + out.usd_per_right_gate_decision.toFixed(3)}** (all spend divided by decisions that matched the label).`, "",
+  "Reproduce: `GG_LEDGER=eval/scale/ledger.public.jsonl node eval/scale/score.mjs` rebuilds these tables from the published ledger (contract addresses in it are shortened; the scorer maps them back). Only the error reasons at the end differ there, because the public ledger redacts them.", "",
   "| | Caught (vulnerable, flagged) | Missed | False alarm (audited, flagged) | Passed audited | Held: no review could be bought (availability, not accuracy) | Right, of decided |", "|---|---|---|---|---|---|---|",
   tr("Gate verdict", gate), tr("Gate verdict, contracts without name hints", gateNoHint), tr("Local rules alone (free)", { ...rules, held: 0 }), "",
   "Policy v7 (24 Nov, after an outside replay, Iniwura/falsum#97): a contract never ships without a security answer; the best outcome without one is HOLD. In this run one audited contract shipped on a code review alone (OZ_token_ERC20_extensions_ERC20Burnable.sol, security review not delivered). Under v7 it would be HOLD: passed audited 8 -> 7, held 22 -> 23. No vulnerable contract was affected. The table above shows the run as recorded.", "",

@@ -10,6 +10,8 @@ Spend $2.02 test USDC on Telegraph testnet. Requests 272, answered and paid 202,
 
 **Cost per right gate decision: $0.020** (all spend divided by decisions that matched the label).
 
+Reproduce: `GG_LEDGER=eval/scale/ledger.public.jsonl node eval/scale/score.mjs` rebuilds these tables from the published ledger (contract addresses in it are shortened; the scorer maps them back). Only the error reasons at the end differ there, because the public ledger redacts them.
+
 | | Caught (vulnerable, flagged) | Missed | False alarm (audited, flagged) | Passed audited | Held: no review could be bought (availability, not accuracy) | Right, of decided |
 |---|---|---|---|---|---|---|
 | Gate verdict | 92 | 0 | 7 | 8 | 22 | 93% |
@@ -34,7 +36,7 @@ Policy v7 (24 Nov, after an outside replay, Iniwura/falsum#97): a contract never
 | Intent | Miner | Answers | Spend | Caught | Missed | False alarms | Passed audited | Empty | $ per right answer |
 |---|---|---|---|---|---|---|---|---|---|
 | SECURITY_REVIEW_GENERAL | 9002 | 103 | $1.03 | 89 | 0 | 5 | 9 | 0 | $0.011 |
-| CODE_REVIEW_GENERAL | 7310045 | 92 | $0.92 | 81 | 3 | 1 | 7 | 0 | $0.011 |
+| CODE_REVIEW_GENERAL | 7310045 | 92 | $0.92 | 81 | 3 | 0 | 8 | 0 | $0.010 |
 | CODE_REVIEW_GENERAL | 9002 | 5 | $0.05 | 1 | 0 | 2 | 2 | 0 | $0.017 |
 | CODE_REVIEW_GENERAL | 20260828 | 2 | $0.02 | 0 | 0 | 2 | 0 | 0 | n/a |
 
