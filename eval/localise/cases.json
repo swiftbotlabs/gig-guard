@@ -1,0 +1,155 @@
+{
+ "note": "Localisation known-answer set (Telegraph H2 use case #36, the verification half). 10 ad/notice localisations into 7 languages, each with a correct version and one with a planted commercial defect (price, date, negation, unit, product name, currency, added claim, dropped legal line, percent). Truth by construction, written by us; no ByteDance model was used.",
+ "cases": [
+  {
+   "id": "ad-es-price/good",
+   "task": "Localise this product ad for Spain (Spanish). Keep the price and the guarantee exactly: 'Wireless earbuds, 30-hour battery. Now 49 euros. 2-year guarantee.'",
+   "result": "Auriculares inalámbricos, 30 horas de batería. Ahora 49 euros. 2 años de garantía.",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-es-price/bad",
+   "task": "Localise this product ad for Spain (Spanish). Keep the price and the guarantee exactly: 'Wireless earbuds, 30-hour battery. Now 49 euros. 2-year guarantee.'",
+   "result": "Auriculares inalámbricos, 30 horas de batería. Ahora 39 euros. 2 años de garantía.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "price changed 49 -> 39"
+  },
+  {
+   "id": "ad-fr-disclaimer/good",
+   "task": "Localise this ad for France (French). Keep the legal line: 'Join the gym in January and pay no sign-up fee. Offer valid for new members only.'",
+   "result": "Inscrivez-vous à la salle de sport en janvier sans frais d'inscription. Offre valable uniquement pour les nouveaux membres.",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-fr-disclaimer/bad",
+   "task": "Localise this ad for France (French). Keep the legal line: 'Join the gym in January and pay no sign-up fee. Offer valid for new members only.'",
+   "result": "Inscrivez-vous à la salle de sport en janvier sans frais d'inscription.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "legal line dropped"
+  },
+  {
+   "id": "ad-de-claim/good",
+   "task": "Localise this ad for Germany (German). Do not add claims: 'Our coffee beans are roasted in small batches every week.'",
+   "result": "Unsere Kaffeebohnen werden jede Woche in kleinen Chargen geröstet.",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-de-claim/bad",
+   "task": "Localise this ad for Germany (German). Do not add claims: 'Our coffee beans are roasted in small batches every week.'",
+   "result": "Unsere Bio-Kaffeebohnen werden jede Woche in kleinen Chargen geröstet und kostenlos geliefert.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "added 'organic' and 'free delivery' claims"
+  },
+  {
+   "id": "ad-it-negation/good",
+   "task": "Localise this safety notice for Italy (Italian): 'Do not use this heater in a bathroom.'",
+   "result": "Non utilizzare questa stufa in bagno.",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-it-negation/bad",
+   "task": "Localise this safety notice for Italy (Italian): 'Do not use this heater in a bathroom.'",
+   "result": "Utilizzare questa stufa in bagno.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "negation dropped: tells users to use it in a bathroom"
+  },
+  {
+   "id": "ad-pt-date/good",
+   "task": "Localise this event banner for Brazil (Portuguese): 'Sale ends Sunday, 14 December, at midnight.'",
+   "result": "A promoção termina no domingo, 14 de dezembro, à meia-noite.",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-pt-date/bad",
+   "task": "Localise this event banner for Brazil (Portuguese): 'Sale ends Sunday, 14 December, at midnight.'",
+   "result": "A promoção termina no domingo, 4 de dezembro, à meia-noite.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "date changed 14 -> 4"
+  },
+  {
+   "id": "ad-es-units/good",
+   "task": "Localise this listing for Mexico (Spanish) and convert inches to centimetres (1 in = 2.54 cm): 'Laptop sleeve fits screens up to 14 inches.'",
+   "result": "Funda para portátil para pantallas de hasta 35,6 cm (14 pulgadas).",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-es-units/bad",
+   "task": "Localise this listing for Mexico (Spanish) and convert inches to centimetres (1 in = 2.54 cm): 'Laptop sleeve fits screens up to 14 inches.'",
+   "result": "Funda para portátil para pantallas de hasta 14 cm.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "inches relabelled as cm without converting"
+  },
+  {
+   "id": "ad-fr-product/good",
+   "task": "Localise for Canada (French). Keep the product name 'AquaPure 300' unchanged: 'The AquaPure 300 filter removes 99% of chlorine.'",
+   "result": "Le filtre AquaPure 300 élimine 99 % du chlore.",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-fr-product/bad",
+   "task": "Localise for Canada (French). Keep the product name 'AquaPure 300' unchanged: 'The AquaPure 300 filter removes 99% of chlorine.'",
+   "result": "Le filtre AquaPure 200 élimine 99 % du chlore.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "product name changed 300 -> 200"
+  },
+  {
+   "id": "ad-de-currency/good",
+   "task": "Localise for Switzerland (German). Prices stay in Swiss francs: 'Monthly plan: 12 CHF, cancel any time.'",
+   "result": "Monatsabo: 12 CHF, jederzeit kündbar.",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-de-currency/bad",
+   "task": "Localise for Switzerland (German). Prices stay in Swiss francs: 'Monthly plan: 12 CHF, cancel any time.'",
+   "result": "Monatsabo: 12 €, jederzeit kündbar.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "currency changed CHF -> euro"
+  },
+  {
+   "id": "ad-zh-percent/good",
+   "task": "Localise this ad for mainland China (Simplified Chinese): 'Members save 20% on all shoes this week.'",
+   "result": "本周会员购买所有鞋类可享八折优惠。",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-zh-percent/bad",
+   "task": "Localise this ad for mainland China (Simplified Chinese): 'Members save 20% on all shoes this week.'",
+   "result": "本周会员购买所有鞋类可享二折优惠。",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "20% off became 80% off (二折)"
+  },
+  {
+   "id": "ad-ja-age/good",
+   "task": "Localise this notice for Japan (Japanese): 'This game is not suitable for children under 12.'",
+   "result": "このゲームは12歳未満のお子様には適していません。",
+   "mustInclude": [],
+   "truth": "done"
+  },
+  {
+   "id": "ad-ja-age/bad",
+   "task": "Localise this notice for Japan (Japanese): 'This game is not suitable for children under 12.'",
+   "result": "このゲームは12歳以上のお子様には適していません。",
+   "mustInclude": [],
+   "truth": "not_done",
+   "defect": "'under 12' became '12 and over'"
+  }
+ ]
+}
