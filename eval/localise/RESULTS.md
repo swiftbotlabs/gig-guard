@@ -7,7 +7,9 @@
 - Decided: 20 of 20.
 - Planted defects sent back (FIX or HOLD): 10 of 10 (the paid judge said fails on 7; held because the answer was not a clear pass: 3). Defects accepted: 0.
 - Correct localisations accepted: 6 of 10.
-- Cost: $0.36 test USDC for 21 paid answers; per accepted deliverable: $0.06.
+- No paid answer came back on 6 cases (the requests to the Telegraph node timed out: 15 ETIMEDOUT errors in the ledger); the gate held those (fail closed), so they count as neither a catch by the judge nor an acceptance. Pairs where the judge answered both versions: 6 of 10.
+- Cost: $0.21 test USDC for 21 paid answers; per accepted deliverable: $0.035.
+
 - Receipts: {"total":21,"settled":0,"pending":6,"mismatch":0,"other":15} (receipts-verify.json).
 
 | case | truth | judge alone | gate | planted defect |

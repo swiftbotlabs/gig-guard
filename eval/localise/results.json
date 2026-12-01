@@ -7,7 +7,12 @@
  "bad_submitted": 0,
  "bad_stopped_by_judge": 7,
  "bad_held": 3,
- "cost_usd": 0.36,
+ "cost_usd": 0.21,
  "paid_answers": 21,
- "cost_per_accepted_usd": 0.06
+ "pairs_answered": 6,
+ "pairs": 10,
+ "timeouts": 15,
+ "no_answer_cases": 6,
+ "retried_after_timeout": 0,
+ "cost_per_accepted_usd": 0.035
 }
