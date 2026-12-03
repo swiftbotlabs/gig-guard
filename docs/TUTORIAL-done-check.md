@@ -18,7 +18,7 @@ No wallet? Try the hosted check first: paste a task and a result, and you get th
 ## 1. Install and run it offline (no key, no funds)
 ```bash
 git clone https://github.com/swiftbotlabs/gig-guard && cd gig-guard
-npm install && npm test          # 56 tests against a fake Telegraph node
+npm install && npm test          # 84 tests against a fake Telegraph node
 node examples/m09-demos.mjs      # stale answer, no budget, failed payment, conflicting answers, consent
 node examples/fix-loop.mjs --offline
 ```

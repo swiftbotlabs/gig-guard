@@ -1,10 +1,20 @@
 # Gig Guard
 
+**Walkthrough (80 s, narrated): https://youtu.be/yZALG5PPjBc.** One real testnet run from 18 Nov 2026: a paid purchase, its result, and the failure cases (no proof, so no claim; a bad wallet refused before any money is spent), then all 12 receipts re-checked on the node on 3 Dec.
+
+**Reproduce in one command** (Node 20+, no wallet, no keys):
+
+```bash
+git clone https://github.com/swiftbotlabs/gig-guard && cd gig-guard && npm install && npm test && GG_LEDGER=ledger.public.jsonl node src/cli.mjs verify
+```
+
+You should see `# pass 84`, `# fail 0` and `{"total":12,"settled":12,"pending":0,"mismatch":0,"other":0}`. Step by step: [docs/TRY-IT.md](docs/TRY-IT.md).
+
 **A paid safety gate for an autonomous freelance agent.** An agent that earns crypto from paid jobs loses money in three places: it takes on work from clients who never pay, it submits code with holes in it, and it lets overdue payments go unchased. Gig Guard puts a paid, verifiable check in front of each of those moves. The agent buys ranked intelligence from the Telegraph network, pays for it itself, checks it against a free independent source where one exists, and a written policy decides. Every decision keeps its receipts, and anyone can check those receipts against Telegraph's settled epoch blocks.
 
 **Testnet only.** Ethereum Sepolia escrow, Telegraph test USDC. No real money moves, and nothing here is production usage.
 
-Demo video (3:19, narrated, testnet): https://youtu.be/9Gi3UuIXaZk. Live public ledger of the hosted done-check (every judged check since 27 Nov, with a button that checks each receipt on the node): https://donecheck.swiftbotlab.workers.dev/ledger. The 18 Nov ledger of the 40-case regression run stays in [`ledger.html`](ledger.html).
+Full demo video (3:19, narrated, testnet): https://youtu.be/9Gi3UuIXaZk. Live public ledger of the hosted done-check (every judged check since 27 Nov, with a button that checks each receipt on the node): https://donecheck.swiftbotlab.workers.dev/ledger. The 18 Nov ledger of the 40-case regression run stays in [`ledger.html`](ledger.html).
 
 | Gate | Mission | What it buys from Telegraph | Free cross-check | Decisions |
 |---|---|---|---|---|
