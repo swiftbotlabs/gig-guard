@@ -101,7 +101,9 @@ export async function askEscrow(node, account, intent, params, fetchImpl = fetch
     const receipt = rh ? JSON.parse(atob(rh)) : null;
     if (res.status !== 200 || !receipt) return { ok: false, intent, error: `HTTP ${res.status}`, signed };
     // Book what we signed, never the node's own figure (a bad receipt must not lower the booked spend).
-    return { ok: true, intent, result: b.result || {}, receipt, cost_usd: signed / 1e6, miner_id: b.miner_id, ms: Date.now() - t0, signed };
+    // The Miner that was paid is named in the signed receipt (receipt.miner) and in the node's epoch block; the answer body's own
+    // miner_id is a different id (it differed for most Miners until ~2 Dec), so it is kept apart as answer_id.
+    return { ok: true, intent, result: b.result || {}, receipt, cost_usd: signed / 1e6, miner_id: String(receipt.miner ?? b.miner_id ?? ""), answer_id: b.miner_id ?? null, ms: Date.now() - t0, signed };
   } catch (e) { return { ok: false, intent, error: "no answer (timeout or network)", signed }; }
 }
 
@@ -111,7 +113,8 @@ export function ledgerRow(rec, via, own = null) {
   if (!rec || typeof rec !== "object") return null;
   const h = String(rec.receipt_hash || ""), e = Number(rec.epoch_id), i = String(rec.intent || ""), m = String(rec.miner_id ?? ""), v = String(rec.verdict || "");
   if (!/^0x[0-9a-f]{64}$/i.test(h) || !Number.isInteger(e) || e < 0 || e > 1e9 || !/^[A-Z_]{3,64}$/.test(i) || !["SUBMIT", "FIX", "HOLD"].includes(v)) return null;
-  return { ts: new Date().toISOString(), verdict: v, intent: i, miner_id: /^\d{1,12}$/.test(m) ? m : null, epoch_id: e, receipt_hash: h.toLowerCase(), via, who: own === null ? "before split" : own ? "ours" : "outside" };
+  const a = String(rec.answer_id ?? "");
+  return { ts: new Date().toISOString(), verdict: v, intent: i, miner_id: /^\d{1,12}$/.test(m) ? m : null, answer_id: /^\d{1,12}$/.test(a) ? a : null, epoch_id: e, receipt_hash: h.toLowerCase(), via, who: own === null ? "before split" : own ? "ours" : "outside" };
 }
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Server-side receipt check for the ledger page (so a reader without JavaScript sees the node's answer too). At most `max` rows,
@@ -128,8 +131,13 @@ export async function checkReceipts(rows, node, fetchImpl = fetch, max = 40) {
   return out;
 }
 export function ledgerPage(rows, node, checked = {}, checkedAt = null) {
-  const tr = rows.map((r) => `<tr><td>${esc(r.ts.slice(0, 16).replace("T", " "))}Z</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td><td>${esc(r.via)}</td><td>${esc(r.who || "before split")}</td><td>${esc(r.miner_id ?? "")}</td><td>${esc(r.epoch_id)}</td>`
-    + `<td><a class="h" href="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}" data-u="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}">${esc(r.receipt_hash.slice(0, 10))}…${esc(r.receipt_hash.slice(-6))}</a></td><td class="s">${esc(checked[r.receipt_hash] || "checked in your browser")}</td></tr>`).join("");
+  const ids = (r) => {
+    const node = /^settled, miner (\d{1,12})$/.exec(checked[r.receipt_hash] || "")?.[1];
+    const old = !("answer_id" in r); // rows written before 4 Dec 2026 stored the answer body's id in miner_id
+    return { miner: node ?? (old ? "" : r.miner_id ?? ""), answer: old ? r.miner_id ?? "" : r.answer_id ?? "" };
+  };
+  const tr = rows.map((r) => { const d = ids(r); return `<tr><td>${esc(r.ts.slice(0, 16).replace("T", " "))}Z</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td><td>${esc(r.via)}</td><td>${esc(r.who || "before split")}</td><td class="m">${esc(d.miner)}</td><td class="s">${esc(d.answer)}</td><td>${esc(r.epoch_id)}</td>`
+    + `<td><a class="h" href="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}" data-u="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}">${esc(r.receipt_hash.slice(0, 10))}…${esc(r.receipt_hash.slice(-6))}</a></td><td class="s">${esc(checked[r.receipt_hash] || "checked in your browser")}</td></tr>`; }).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>done-check ledger</title><style>
 :root{color-scheme:light dark;--fg:#16181c;--mut:#5b616b;--bg:#fff;--ln:#e2e5ea;--ok:#13795b;--bad:#b42318;--hold:#9a6700}
 @media (prefers-color-scheme:dark){:root{--fg:#eef0f3;--mut:#a3a9b3;--bg:#111317;--ln:#2a2e35;--ok:#4cc38a;--bad:#ff8a80;--hold:#f5c451}}
@@ -139,11 +147,12 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln);white-sp
 .SUBMIT{color:var(--ok)}.FIX{color:var(--bad)}.HOLD{color:var(--hold)}.v{font-weight:700}.s{color:var(--mut)}button{font:inherit;padding:6px 12px;margin:0 0 12px}</style></head><body><main>
 <h1>done-check ledger</h1>
 <p>Every judged check made through this hosted service since the ledger was added (27 Nov 2026): verdict, the Telegraph receipt and where to verify it on the node. Testnet only (Ethereum Sepolia escrow, test USDC). No task text, result, address or connection is stored. Checks made before 27 Nov are listed in the project's evidence files. The node answers 200 for a receipt once its epoch block is recorded.</p>
-<p>Each receipt was checked on the node by this server when the page was built${checkedAt ? ` (${esc(checkedAt.slice(0, 16).replace("T", " "))} UTC)` : ""}, and your browser checks it again on the node directly when the page opens.</p><button id="c">Check again</button>
-<div class="wrap"><table><thead><tr><th>time (UTC)</th><th>verdict</th><th>client</th><th>who</th><th>miner</th><th>epoch</th><th>receipt</th><th>on the node</th></tr></thead><tbody>${tr || '<tr><td colspan="8">No judged checks recorded yet.</td></tr>'}</tbody></table></div>
+<p>Each receipt was checked on the node by this server when the page was built${checkedAt ? ` (${esc(checkedAt.slice(0, 16).replace("T", " "))} UTC)` : ""}, and your browser checks it again on the node directly when the page opens.</p>
+<p><b>Two ids per answer.</b> "miner (node)" is the Miner the receipt paid, as the node's epoch block names it; this is the id to check. "answer id" is the id in the answer body the node returned. Until about 2 Dec 2026 the two differed for most Miners (one answer id appears under more than one node id), and until 4 Dec this page showed the answer id in its miner column. It now shows the node's id, read from the epoch block.</p><button id="c">Check again</button>
+<div class="wrap"><table><thead><tr><th>time (UTC)</th><th>verdict</th><th>client</th><th>who</th><th>miner (node)</th><th>answer id</th><th>epoch</th><th>receipt</th><th>on the node</th></tr></thead><tbody>${tr || '<tr><td colspan="9">No judged checks recorded yet.</td></tr>'}</tbody></table></div>
 <p>Raw JSON: <a href="/api/ledger">/api/ledger</a>. Try a check: <a href="/">the done-check page</a>.</p>
 <script>const ck=async()=>{for(const a of document.querySelectorAll("a.h")){const s=a.closest("tr").querySelector(".s");s.textContent="checking…";
-try{const r=await fetch(a.dataset.u);if(r.ok){const j=await r.json();s.textContent=(j.delivery&&j.delivery.receipt_hash===a.dataset.u.split("/").pop())?"settled, miner "+(j.delivery.miner_id||"?"):"answer did not match";}else s.textContent=r.status===404?"not yet in a block":"HTTP "+r.status;}catch{s.textContent="node unreachable";}}};
+try{const r=await fetch(a.dataset.u);if(r.ok){const j=await r.json();const okk=j.delivery&&j.delivery.receipt_hash===a.dataset.u.split("/").pop();s.textContent=okk?"settled, miner "+(j.delivery.miner_id||"?"):"answer did not match";if(okk&&j.delivery.miner_id)a.closest("tr").querySelector(".m").textContent=j.delivery.miner_id;}else s.textContent=r.status===404?"not yet in a block":"HTTP "+r.status;}catch{s.textContent="node unreachable";}}};
 document.getElementById("c").onclick=ck;ck();</script>
 </main></body></html>`;
 }
@@ -256,7 +265,7 @@ async function check(request, env, fetchImpl, ctx) {
     const v = deliverVerdict(judge, null, missing);
     if (exhausted) v.reasons.push("today's testnet budget is used up: no judgement could be bought (fail closed)");
     if (exhausted) markSpent(env);
-    const rec = out ? { receipt_hash: out.receipt.receipt_hash, epoch_id: out.receipt.epoch_id, intent: out.intent, miner_id: out.miner_id, verdict: v.verdict } : null;
+    const rec = out ? { receipt_hash: out.receipt.receipt_hash, epoch_id: out.receipt.epoch_id, intent: out.intent, miner_id: out.miner_id, answer_id: out.answer_id, verdict: v.verdict } : null;
     const left = (await settle(exhausted, rec)).left;
     return json({ verdict: v.verdict, reasons: v.reasons, uncertainty: v.uncertainty, missing,
       receipt: out ? { receipt_hash: out.receipt.receipt_hash, epoch_id: out.receipt.epoch_id, intent: out.intent, amount_uusdc: Number(out.receipt.amount_uusdc || 0), miner_id: out.miner_id } : null,

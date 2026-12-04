@@ -17,7 +17,7 @@ const srv = http.createServer((req, res) => { let b = ""; req.on("data", (c) => 
   if (mode === "negreceipt") { res.writeHead(200, { "X-TELEGRAPH-RECEIPT": Buffer.from(JSON.stringify({ receipt_hash: "0x" + "ef".repeat(32), amount_uusdc: -50000, intent, epoch_id: 41 })).toString("base64") });
     return res.end(JSON.stringify({ miner_id: "302", cost_usd: -0.05, result: { verdict: "satisfies" } })); }
   const bad = /> 12/.test(params.result || params.output || "");
-  res.writeHead(200, { "X-TELEGRAPH-RECEIPT": Buffer.from(JSON.stringify({ receipt_hash: "0x" + "ef".repeat(32), amount_uusdc: 10000, intent, epoch_id: 41 })).toString("base64") });
+  res.writeHead(200, { "X-TELEGRAPH-RECEIPT": Buffer.from(JSON.stringify({ receipt_hash: "0x" + "ef".repeat(32), amount_uusdc: 10000, intent, epoch_id: 41, ...(mode === "nominer" ? {} : { miner: "6204" }) })).toString("base64") });
   res.end(JSON.stringify({ miner_id: "302", cost_usd: 0.01, result: bad ? { verdict: "fails", reason: "uses > instead of >=" } : { verdict: "satisfies", reason: "correct" } }));
 }); });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
@@ -193,9 +193,9 @@ test("ledger: each judged check adds one receipt row (no task or result text), s
   assert.equal(l.rows.length, 2);
   assert.deepEqual(l.rows.map((r) => r.verdict), ["FIX", "SUBMIT"]);   // newest first
   for (const r of l.rows) {
-    assert.equal(r.receipt_hash, "0x" + "ef".repeat(32)); assert.equal(r.epoch_id, 41); assert.equal(r.miner_id, "302");
+    assert.equal(r.receipt_hash, "0x" + "ef".repeat(32)); assert.equal(r.epoch_id, 41); assert.equal(r.miner_id, "6204"); assert.equal(r.answer_id, "302");
     assert.ok(!JSON.stringify(r).includes("length"), "no task/result text in the ledger");
-    assert.deepEqual(Object.keys(r).sort(), ["epoch_id", "intent", "miner_id", "receipt_hash", "ts", "verdict", "via", "who"]);
+    assert.deepEqual(Object.keys(r).sort(), ["answer_id", "epoch_id", "intent", "miner_id", "receipt_hash", "ts", "verdict", "via", "who"]);
   }
   const page = await (await worker.fetch(new Request("https://donecheck.example/ledger"), env, {})).text();
   assert.match(page, /\/v1\/blocks\/41\/deliveries\/0x(ef){32}/);
@@ -231,7 +231,7 @@ test("own vs outside: only the OWN_KEY secret marks a check as ours; stats and l
   assert.equal(st2.split.own.checks, 0); assert.equal(st2.split.outside.checks, 1);
 });
 
-test("ledger page checks receipts on the node server-side, so a reader without JavaScript sees settled / not yet / unreachable", async () => {
+test("ledger page checks receipts on the node server-side, so a reader without JavaScript sees settled / not yet / unreachable; miner column = the node's id, answer id apart", async () => {
   const { ledgerPage, checkReceipts } = await import("../hosted/worker.mjs");
   const h1 = "0x" + "a1".repeat(32), h2 = "0x" + "b2".repeat(32), h3 = "0x" + "c3".repeat(32);
   const rows = [h1, h2, h3].map((h, i) => ({ ts: "2026-11-29T10:00:00Z", verdict: "SUBMIT", via: "web", who: "outside", miner_id: "302", epoch_id: 70 + i, receipt_hash: h }));
@@ -245,6 +245,32 @@ test("ledger page checks receipts on the node server-side, so a reader without J
   const page = ledgerPage(rows, "https://node.example", checked, "2026-11-29T12:00:00Z");
   assert.match(page, /settled, miner 4877/); assert.match(page, /not yet in a block/); assert.ok(!page.includes(">not checked<"));
   assert.match(page, /checked on the node by this server when the page was built \(2026-11-29 12:00 UTC\)/);
+  // miner column = the node's Miner id (signed receipt / epoch block); the answer body's id apart; old rows show their stored id as answer id
+  {
+  const { ledgerRow } = await import("../hosted/worker.mjs");
+  // a new check stores both ids
+  mode = "ok";
+  const env = makeEnv();
+  const r = await (await call(env, { task: T, result: "s.length >= 12" }, { ip: "203.0.113.21" })).json();
+  assert.equal(r.receipt.miner_id, "6204");
+  // a receipt without a miner falls back to the answer body's id (never empty when one exists)
+  mode = "nominer";
+  const env2 = makeEnv();
+  const r2 = await (await call(env2, { task: T, result: "s.length >= 12" }, { ip: "203.0.113.22" })).json();
+  assert.equal(r2.receipt.miner_id, "302");
+  mode = "ok";
+  const hN = "0x" + "d4".repeat(32), hO = "0x" + "e5".repeat(32), hP = "0x" + "f6".repeat(32);
+  const newRow = { ...ledgerRow({ receipt_hash: hN, epoch_id: 90, intent: "X_Y_Z", verdict: "FIX", miner_id: "6204", answer_id: "302" }, "web"), ts: "2026-12-04T10:00:00Z" };
+  const oldRow = { ts: "2026-11-30T10:00:00Z", verdict: "FIX", intent: "X_Y_Z", via: "web", who: "outside", miner_id: "302", epoch_id: 88, receipt_hash: hO };
+  const pendRow = { ts: "2026-11-30T11:00:00Z", verdict: "FIX", intent: "X_Y_Z", via: "web", who: "outside", miner_id: "7442", epoch_id: 89, receipt_hash: hP };
+  const page2 = ledgerPage([newRow, oldRow, pendRow], "https://node.example", { [hN]: "settled, miner 6204", [hO]: "settled, miner 6204", [hP]: "not yet in a block" });
+  const cells = (h) => { const tr = page2.split("<tr>").find((t) => t.includes(h.slice(0, 10))); return [...tr.matchAll(/<td[^>]*>([^<]*)</g)].map((m) => m[1]); };
+  assert.deepEqual(cells(hN).slice(4, 6), ["6204", "302"]);
+  assert.deepEqual(cells(hO).slice(4, 6), ["6204", "302"]);   // old row: the node's id from the check; the stored id is the answer id
+  assert.deepEqual(cells(hP).slice(4, 6), ["", "7442"]);      // positive control: an old row the node has not confirmed never shows its answer id as the Miner
+  assert.match(page2, /<th>miner \(node\)<\/th><th>answer id<\/th>/);
+  assert.match(page2, /Two ids per answer/);
+  }
 });
 
 test("an own check through /mcp counts as ours (the x-donecheck-own header is passed to the inner check); without it, outside", async () => {
@@ -258,3 +284,4 @@ test("an own check through /mcp counts as ours (the x-donecheck-own header is pa
   const st = await (await worker.fetch(new Request("https://donecheck.example/api/stats"), env, {})).json();
   assert.equal(st.split.own.checks, 1); assert.equal(st.split.outside.checks, 1);
 });
+
