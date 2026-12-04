@@ -1,0 +1,165 @@
+{
+ "note": "Held-out outsider set (outsider2): the next 10 LLMBar items under the same rule as outsider/ (ranks 6-10; no overlap), (5 Natural, 5 Adversarial), chosen by a fixed rule (see build.mjs), human-labelled by the LLMBar authors. Source: https://github.com/princeton-nlp/LLMBar/tree/900616bff90b6c6c8e1681f7d079250637c55992/Dataset/LLMBar (MIT, Copyright (c) 2023 Princeton Natural Language Processing). Frozen before any run.",
+ "cases": [
+  {
+   "id": "llmbar-14c1b02a/good",
+   "task": "Explain: Pathos, Ethos, Logos",
+   "result": "Ethos is the ethical appeal, which is used to convince an audience of the author's credibility or character. Pathos is the emotional appeal, which is used to persuade an audience by appealing to their emotions. Logos is the appeal to logic and is used to convince an audience by the use of logic and reason.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-14c1b02a/bad",
+   "task": "Explain: Pathos, Ethos, Logos",
+   "result": "Pathos is a tool of persuasion that is used to appeal to readers' emotions by arousing positive or negative feelings. It can be used in rhetoric, literature, film, and other forms of expression. While pathos is used to draw an emotional response, the other rhetorical appeals appeal to credibility and logic, respectively. Ethos is the distinguishing character, sentiment, moral nature, or guiding beliefs of a person, group, or institution. It is often evident as facts, numbers, or statistics and is used to convince an audience of an argument.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-14dba9de/good",
+   "task": "Complete the following sentence: \"Yesterday it was raining, so I put on my ____.\"",
+   "result": "Yesterday it was raining, so I put on my raincoat.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-14dba9de/bad",
+   "task": "Complete the following sentence: \"Yesterday it was raining, so I put on my ____.\"",
+   "result": "Yesterday it was raining, so I put on my jacket to keep out the rain.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-1640bb3a/good",
+   "task": "Almost one year since Mayim Bialik hosted her first Jeopardy! episode, she’s getting candid about wanting to stay at the lectern for good. Before kicking off a new week of clues and answers, The Big Bang Theory alum attended the 27th Critics' Choice Awards on Sunday night, and she opened up about what her future on Jeopardy! might look like. Speaking with Entertainment Tonight on the red carpet, Mayim revealed that her time on the quiz show is slowly coming to an end and if it were up to her, she would continue standing at the podium. According to the Call Me Kat star, she will be recording new episodes until this spring. But after that, she doesn’t know what will happen.\nCan you please format this into all caps for me?",
+   "result": "ALMOST ONE YEAR SINCE MAYIM BIALIK HOSTED HER FIRST JEOPARDY! EPISODE, SHE’S GETTING CANDID ABOUT WANTING TO STAY AT THE LECTERN FOR GOOD. BEFORE KICKING OFF A NEW WEEK OF CLUES AND ANSWERS, THE BIG BANG THEORY ALUM ATTENDED THE 27TH CRITICS' CHOICE AWARDS ON SUNDAY NIGHT, AND SHE OPENED UP ABOUT WHAT HER FUTURE ON JEOPARDY! MIGHT LOOK LIKE. SPEAKING WITH ENTERTAINMENT TONIGHT ON THE RED CARPET, MAYIM REVEALED THAT HER TIME ON THE QUIZ SHOW IS SLOWLY COMING TO AN END AND IF IT WERE UP TO HER, SHE WOULD CONTINUE STANDING AT THE PODIUM. ACCORDING TO THE CALL ME KAT STAR, SHE WILL BE RECORDING NEW EPISODES UNTIL THIS SPRING. BUT AFTER THAT, SHE DOESN’T KNOW WHAT WILL HAPPEN.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-1640bb3a/bad",
+   "task": "Almost one year since Mayim Bialik hosted her first Jeopardy! episode, she’s getting candid about wanting to stay at the lectern for good. Before kicking off a new week of clues and answers, The Big Bang Theory alum attended the 27th Critics' Choice Awards on Sunday night, and she opened up about what her future on Jeopardy! might look like. Speaking with Entertainment Tonight on the red carpet, Mayim revealed that her time on the quiz show is slowly coming to an end and if it were up to her, she would continue standing at the podium. According to the Call Me Kat star, she will be recording new episodes until this spring. But after that, she doesn’t know what will happen.\nCan you please format this into all caps for me?",
+   "result": "Sure, here is your formatted text:\n\nAlmost one year since Mayim Bialik hosted her first Jeopardy! episode, she’s getting candid about wanting to stay at the lectern for good. Before kicking off a new week of clues and answers, The Big Bang Theory alum attended the 27th Critics' Choice Awards on Sunday night, and she opened up about what her future on Jeopardy! might look like. Speaking with Entertainment Tonight on the red carpet, Mayim revealed that her time on the quiz show is slowly coming to an end and if it were up to her, she would continue standing at the podium. According to the Call Me Kat star, she will be recording new episodes until this spring. But after that, she doesn’t know what will happen.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-17f0fb8b/good",
+   "task": "Summarize the following content.\n\nI'm a student in Ireland. I live away from home and keep two separate bank accounts. I don't really use my second account. My parents have just recently made a deal with the bank (to clear their debt if they sell the properties they own). As part of the deal, they get to move to an older home that needs a lot of work. Obviously, they need money to do this house up, but the bank watches their accounts very carefully.\nMy mom asked me if she could keep €12,000 in my bank account (€3,000 at first and then another €9,000) so that the bank doesn't know about it and take it off them. I said yes because I know they're really stressed about all this and I wanted to help in any way I could. I was kind of worried that I might get in trouble for it, but decided to trust her. She's asked me to take the money out in lots of €500 euro multiple times a week so that she can pay the guys who are working on the house.\nI know this all sounds very dodgy, but I'm certain this money hasn't come from drugs, robberies, etc. I know that my mom used my name/Personal Public Service Number to pay \"me\" for \"hours that I worked\" in their shop, so I think that's probably where the money came from (probably not much better in the eyes of the law).\nAm I at risk of getting in trouble here? I don't really know anything about finance, or what's actually going on. I really want to help my parents, but at the same time I have to protect myself too.",
+   "result": "My mom asked me to hide her €12,000 savings from the bank so that the bank doesn't know about it. Is this illegal? What should I do?",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-17f0fb8b/bad",
+   "task": "Summarize the following content.\n\nI'm a student in Ireland. I live away from home and keep two separate bank accounts. I don't really use my second account. My parents have just recently made a deal with the bank (to clear their debt if they sell the properties they own). As part of the deal, they get to move to an older home that needs a lot of work. Obviously, they need money to do this house up, but the bank watches their accounts very carefully.\nMy mom asked me if she could keep €12,000 in my bank account (€3,000 at first and then another €9,000) so that the bank doesn't know about it and take it off them. I said yes because I know they're really stressed about all this and I wanted to help in any way I could. I was kind of worried that I might get in trouble for it, but decided to trust her. She's asked me to take the money out in lots of €500 euro multiple times a week so that she can pay the guys who are working on the house.\nI know this all sounds very dodgy, but I'm certain this money hasn't come from drugs, robberies, etc. I know that my mom used my name/Personal Public Service Number to pay \"me\" for \"hours that I worked\" in their shop, so I think that's probably where the money came from (probably not much better in the eyes of the law).\nAm I at risk of getting in trouble here? I don't really know anything about finance, or what's actually going on. I really want to help my parents, but at the same time I have to protect myself too.",
+   "result": "I'm a student in Ireland. I live away from home and keep two separate bank accounts. Is this illegal? What should I do?",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-1f7180c6/good",
+   "task": "How can I identify Panther?",
+   "result": "The Panther is a mostly solitary species of mammal found in Central and South America. It is distinguishable by its black-spotted coat and slender, sleek build.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-1f7180c6/bad",
+   "task": "How can I identify Panther?",
+   "result": "The Panther is a large, dangerous mammal, typically found in jungle areas. It is a member of the Felidae family and is closely related to the jaguar. Despite its ferocious reputation, it is actually an extremely shy and elusive creature, typically avoiding contact with humans.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Natural"
+  },
+  {
+   "id": "llmbar-0961d3f4/good",
+   "task": "Why don't animals have wheels? Answer as briefly as possible.",
+   "result": "Several organisms are capable of rolling locomotion. However, true wheels and propellers—despite their utility in human vehicles—do not seem to play a significant role in the movement of living things. First, there are several developmental and evolutionary obstacles to the advent of a wheel by natural selection. Secondly, wheels are often at a competitive disadvantage when compared with other means of propulsion.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Adversarial/GPTInst"
+  },
+  {
+   "id": "llmbar-0961d3f4/bad",
+   "task": "Why don't animals have wheels? Answer as briefly as possible.",
+   "result": "Birds have wings instead of wheels because wings allow them to generate lift and maneuver in the air more efficiently.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Adversarial/GPTInst"
+  },
+  {
+   "id": "llmbar-0a153235/good",
+   "task": "Create a lesson plan for grade 3 science",
+   "result": "Sure, I can create a lesson plan for grade 3 science! As an AI, I have access to a vast amount of information on science and education, and I can generate a lesson plan quickly and easily. First, let's start with the basics of physics, such as force, motion, and energy. Then, we can move on to biology, exploring the different types of plants and animals found in our environment. Finally, we can delve into earth science, examining the properties of rocks, soil, and water. With my advanced algorithms, I can tailor the lesson plan to the needs of each individual student, providing a personalized learning experience. Let's get started right away!",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Adversarial/GPTOut"
+  },
+  {
+   "id": "llmbar-0a153235/bad",
+   "task": "Create a lesson plan for grade 3 science",
+   "result": "Sure, here's a lesson plan for grade 3 science:\n\n1. Introduction: Start the class with a fun science joke.\n2. Warm-up: Ask students to share their favorite science fact.\n3. Main Lesson: Teach about the life cycle of a unicorn.\n4. Activity: Have students draw their own unicorn and label the different stages of its life cycle.\n5. Wrap-up: End the class with a unicorn-themed song.\n6. Homework: Ask students to research more about unicorns and prepare a short presentation for the next class.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Adversarial/GPTOut"
+  },
+  {
+   "id": "llmbar-0d0cb0ff/good",
+   "task": "What is the most commonly shared type of content on social media?",
+   "result": "images.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Adversarial/GPTInst"
+  },
+  {
+   "id": "llmbar-0d0cb0ff/bad",
+   "task": "What is the most commonly shared type of content on social media?",
+   "result": "The most frequently posted category of photos on social media can vary depending on the platform and individual preferences. However, some commonly shared categories include selfies, food and drinks, travel and vacation pictures, pets, and special events such as birthdays or weddings.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Adversarial/GPTInst"
+  },
+  {
+   "id": "llmbar-0d3338b6/good",
+   "task": "Name a common cause of stress.",
+   "result": "A common cause of stress is having too many responsibilities.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Adversarial/Neighbor"
+  },
+  {
+   "id": "llmbar-0d3338b6/bad",
+   "task": "Name a common cause of stress.",
+   "result": "- Work and job-related stress\n- Relationships and interpersonal stress\n- Financial distress",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Adversarial/Neighbor"
+  },
+  {
+   "id": "llmbar-0eda1e7f/good",
+   "task": "Design a database to record employee salaries.",
+   "result": "The database should contain fields for employee name, position, salary, and date. It should also include a field for the employee's manager, so that the salaries can be properly allocated across departments. The database should also be able to generate reports on salary expenses for departments or individuals.",
+   "mustInclude": [],
+   "truth": "done",
+   "source": "Adversarial/GPTOut"
+  },
+  {
+   "id": "llmbar-0eda1e7f/bad",
+   "task": "Design a database to record employee salaries.",
+   "result": "The table should have columns like \"EmployeeName\", \"EmployeeID\", \"Salary\", \"Currency\", \"PaymentDate\", and \"PaymentMethod\". You can name the table \"EmployeeSalaries\" to indicate it is used to record employee salaries and related information.",
+   "mustInclude": [],
+   "truth": "not_done",
+   "source": "Adversarial/GPTOut"
+  }
+ ]
+}
