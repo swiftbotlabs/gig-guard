@@ -26,17 +26,21 @@ export async function chainBalance(address, chain, token) {
   if (!url) return null;
   const t = String(token || "").trim();
   const ca = /^0x[0-9a-fA-F]{40}$/.test(t) ? t : TOKENS[c]?.[t.toUpperCase()];
-  try {
-    if (!t) return { balance: Number(await call(url, null, address)) / 1e18, source: `${c} RPC eth_getBalance` };
-    if (!ca) return null;
-    const pad = address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
-    const [raw, dec] = await Promise.all([call(url, ca, "0x70a08231" + pad), call(url, ca, "0x313ce567")]);
-    return { balance: Number(raw) / 10 ** Number(dec), source: `${c} RPC balanceOf(${ca.slice(0, 6)}…${ca.slice(-4)})` };
-  } catch { return null; }
+  if (t && !ca) return null;
+  for (let i = 0; i < 2; i++) { // one retry: public endpoints drop the odd request
+    try {
+      if (!t) return { balance: Number(await call(url, null, address)) / 1e18, source: `${c} RPC eth_getBalance` };
+      const pad = address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+      const [raw, dec] = await Promise.all([call(url, ca, "0x70a08231" + pad), call(url, ca, "0x313ce567")]);
+      return { balance: Number(raw) / 10 ** Number(dec), source: `${c} RPC balanceOf(${ca.slice(0, 6)}…${ca.slice(-4)})` };
+    } catch { /* retry */ }
+  }
+  return null;
 }
 
 // Receipts of old transactions need an archive-capable node; publicnode refuses those on bsc without a token.
-const RECEIPT_RPC = { bsc: ["https://bsc-dataseed.bnbchain.org", "https://bsc-rpc.publicnode.com"] };
+const RECEIPT_RPC = { bsc: ["https://bsc-dataseed.bnbchain.org", "https://bsc-rpc.publicnode.com"],
+  base: ["https://base-rpc.publicnode.com", "https://mainnet.base.org"], polygon: ["https://polygon-bor-rpc.publicnode.com", "https://polygon-rpc.com"] };
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 /** Free second source for a claimed payment: the transaction receipt itself. Returns { status, received, token, source }
  *  (received = whole units the receipt moved to `wallet`, of `token` or of the native coin), or null when not readable. */
@@ -51,7 +55,7 @@ export async function chainTransfer(txHash, chain, wallet, token) {
   const rpc = (url, method, params) => fetch(url, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(Number(process.env.GG_RPC_TIMEOUT_MS || 10000)) })
     .then((r) => r.json()).then((j) => { if (j.error || !j.result) throw new Error(j.error?.message || "no result"); return j.result; });
-  for (const url of urls) {
+  for (const url of [...urls, ...urls]) { // each RPC twice: public endpoints drop the odd request
     try {
       const rc = await rpc(url, "eth_getTransactionReceipt", [txHash]);
       const status = rc.status === "0x1" ? "success" : "reverted";

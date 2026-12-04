@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Mission 15 on real inputs: our own real payouts (paid and not yet due), run through the claim gate on the live testnet node.
-# The inputs file holds real wallets and tx hashes, so it stays private; only the redacted ledger and the results are published.
-# usage: eval/claim/run.sh /path/to/real-inputs.json   (from the repo root; needs the usual Telegraph testnet env)
+# Mission 15 on real chain data: 7 claim scenarios built on public third-party USDC transfers (Base, Polygon), picked from
+# blocks 66027758-66027763 (Base) and 98460032 (Polygon) by eval/claim/pick.py. The transfers and wallets are real and public;
+# the amount each payer "agreed" is the scenario. Expected verdicts: eval/claim/truth.json. Paid checks run on the testnet node.
+# usage: eval/claim/run.sh [inputs.json]   (needs the usual Telegraph testnet env)
 set -euo pipefail
-IN="${1:?inputs file}"; cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.."; IN="${1:-eval/claim/inputs.json}"
 cp "$IN" eval/claim/.queue.json
 GG_LEDGER=eval/claim/m15-real.jsonl GG_REUSE=0 node src/cli.mjs heartbeat eval/claim/.queue.json eval/claim/.out.json > /dev/null
 GG_LEDGER=eval/claim/m15-real.jsonl node src/cli.mjs export eval/claim/m15-real.public.jsonl

@@ -1,0 +1,81 @@
+[
+ {
+  "id": "pub-1",
+  "gate": "claim",
+  "label": "Scenario 1: paid in full (public Base USDC transfer)",
+  "sponsor": "Payer 1",
+  "wallet": "0x6738d675a7c415f48e123c5b7d5c274ee8480901",
+  "chain": "base",
+  "token": "USDC",
+  "prizeUsd": 79.75,
+  "txHash": "0x0f1815db132eb31f904c459849414c4eba632e00f32ff0bf0d53de70fa9d63c6"
+ },
+ {
+  "id": "pub-2",
+  "gate": "claim",
+  "label": "Scenario 2: paid in full (public Polygon USDC transfer)",
+  "sponsor": "Payer 2",
+  "wallet": "0x58cc0b7a1e567a9bc54e2f6974daf0950ff4ce83",
+  "chain": "polygon",
+  "token": "USDC",
+  "prizeUsd": 300,
+  "txHash": "0xf6f9f861d2163fd426395c027f706a0e284ad72f9e88e7edd663a2a7519db265"
+ },
+ {
+  "id": "pub-3",
+  "gate": "claim",
+  "label": "Scenario 3: partial (same Base tx, $160 agreed)",
+  "sponsor": "Payer 3",
+  "wallet": "0x4c2c0f0bb2631b02ac9299c59690914ee7a200b8",
+  "chain": "base",
+  "token": "USDC",
+  "prizeUsd": 160,
+  "txHash": "0xf939fa052cd5fbf625e6b571b97cc11c0ad4a0ba06d9525d9adb923d81d34421"
+ },
+ {
+  "id": "pub-4",
+  "gate": "claim",
+  "label": "Scenario 4: payer cites a tx that paid someone else",
+  "sponsor": "Payer 4",
+  "wallet": "0x4c2c0f0bb2631b02ac9299c59690914ee7a200b8",
+  "chain": "base",
+  "token": "USDC",
+  "prizeUsd": 79.75,
+  "txHash": "0x0f1815db132eb31f904c459849414c4eba632e00f32ff0bf0d53de70fa9d63c6"
+ },
+ {
+  "id": "pub-5",
+  "gate": "claim",
+  "label": "Scenario 5: balance only, wallet shared",
+  "sponsor": "Payer 5",
+  "wallet": "0x6738d675a7c415f48e123c5b7d5c274ee8480901",
+  "chain": "base",
+  "token": "USDC",
+  "prizeUsd": 50,
+  "dueDate": "2026-11-30",
+  "sharedWallet": true
+ },
+ {
+  "id": "pub-6",
+  "gate": "claim",
+  "label": "Scenario 6: not due yet",
+  "sponsor": "Payer 6",
+  "wallet": "0x58cc0b7a1e567a9bc54e2f6974daf0950ff4ce83",
+  "chain": "polygon",
+  "token": "USDC",
+  "prizeUsd": 100000,
+  "dueDate": "2026-12-31"
+ },
+ {
+  "id": "pub-7",
+  "gate": "claim",
+  "label": "Scenario 7: overdue, dedicated wallet short of the amount",
+  "sponsor": "Payer 7",
+  "wallet": "0x58cc0b7a1e567a9bc54e2f6974daf0950ff4ce83",
+  "chain": "polygon",
+  "token": "USDC",
+  "prizeUsd": 100000,
+  "dueDate": "2026-11-30",
+  "termsText": "The payer agrees to pay 100,000 USDC to the recipient's wallet on Polygon by 30 November 2026."
+ }
+]
