@@ -27,3 +27,11 @@ SWAP_A_KEY=0x.. SWAP_B_KEY=0x.. TELEGRAPH_PAYER_KEY=0x.. GG_LEDGER=swap.jsonl SW
 
 Each task writes one line to `SWAP_OUT`: the offer, every check with its verdict, reasons and receipts, and the payment (nonce, receipts,
 redeem tx). Results of the live run: [`eval/swap/RESULTS.md`](../eval/swap/RESULTS.md) (after it runs).
+
+## Standing mode (no `--pay`; added 4 Dec 2026)
+`node examples/task-swap.mjs --standing`, started by a timer, runs unattended with fresh tasks each time (new invoices and temperatures).
+Agent A decides payment itself from a policy file (`SWAP_POLICY`, e.g. `{"autopay":true,"max_price_uusdc":50000,"max_paid_per_day_uusdc":300000,"max_checks_usd_per_day":0.6}`):
+before each task it re-counts today's check spend, and before each payment today's signed authorizations, from its own results file, so a
+restart cannot reset a cap. A missing or invalid policy, or `"autopay": false`, means nothing is signed (fail closed). Each results line
+records the mode and the policy's sha256. Offline check: `SWAP_POLICY=p.json node examples/task-swap.mjs --offline --standing` twice
+with a 60000 day cap: run 1 signs 2 payments, run 2 signs none ("A's day cap ... would be passed").
