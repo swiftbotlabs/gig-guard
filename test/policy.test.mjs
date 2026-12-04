@@ -35,8 +35,11 @@ const srv = http.createServer((req, res) => {
   req.on("data", (c) => (b += c));
   req.on("end", () => {
     if (req.url.startsWith("/rpc")) { // fake public RPC: balanceOf -> rpcUsdt, decimals -> 6
-      const { params } = JSON.parse(b); const sel = params[0]?.data?.slice(0, 10);
+      const { method, params } = JSON.parse(b); const sel = params[0]?.data?.slice(0, 10);
       res.writeHead(200, { "content-type": "application/json" });
+      if (method === "eth_getTransactionReceipt") // one USDT Transfer of rpcUsdt to WALLET; a hash ending in 00 reverted
+        return res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { status: params[0].endsWith("00") ? "0x0" : "0x1", logs: [{ address: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+          topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", "0x" + "0".repeat(24) + "9".repeat(40), "0x" + "0".repeat(24) + WALLET.slice(2)], data: "0x" + rpcUsdt.toString(16) }] } }));
       return res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x" + (sel === "0x313ce567" ? 6n : rpcUsdt).toString(16) }));
     }
     if (req.url.startsWith("/agent/")) { // fake Anjoman agent (API key): a delegated task, sometimes slow (202 + poll)
@@ -196,9 +199,30 @@ test("reuse: the same fresh question is answered from the ledger, not paid twice
 test("claim: a free chain read overrules a wrong miner balance and says so", async () => {
   process.env.GG_NO_RPC = "0"; process.env.GG_RPC_ETHEREUM = `${process.env.TELEGRAPH_NODE}/rpc`;
   const d = await g.claimPayout({ wallet: WALLET, chain: "ethereum", token: "USDT", sponsor: "Prize D", prizeUsd: 400 });
+  const sh = await g.claimPayout({ wallet: WALLET, chain: "ethereum", token: "USDT", sponsor: "Prize D", prizeUsd: 400, sharedWallet: true });
+  // the payer's tx hash, read from its receipt: full, partial, to someone else, reverted
+  const tx = (h, w = WALLET) => g.claimPayout({ wallet: w, chain: "ethereum", token: "USDT", txHash: "0x" + "cd".repeat(31) + h, sponsor: "Prize D", prizeUsd: 400 });
+  const full = await tx("cd"), other = await tx("cd", "0x" + "4".repeat(40)), rev = await tx("00");
+  rpcUsdt = 160n * 10n ** 6n; const part = await tx("ce");
   rpcUsdt = 0n;
   const c = await g.claimPayout({ wallet: WALLET, chain: "ethereum", token: "USDT", sponsor: "Prize D", prizeUsd: 400 });
+  const early = await g.claimPayout({ wallet: WALLET, chain: "ethereum", token: "USDT", sponsor: "Prize D", prizeUsd: 400, dueDate: "2099-01-01" });
+  const swept = await g.claimPayout({ wallet: WALLET, chain: "ethereum", token: "USDT", sponsor: "Prize D", prizeUsd: 400, sharedWallet: true });
   process.env.GG_NO_RPC = "1"; rpcUsdt = 400n * 10n ** 6n;
+  assert.equal(sh.verdict, "PENDING");                   // a shared wallet's balance proves nothing about this payer
+  assert.match(sh.reasons.join(" "), /shared wallet/);
+  assert.equal(full.verdict, "PAID");
+  assert.match(full.reasons.join(" "), /shows 400 USDT/);
+  assert.equal(other.verdict, "CLAIM");                  // the miner fake says "confirmed", the receipt pays someone else
+  assert.match(other.reasons.join(" "), /moved no USDT/);
+  assert.equal(rev.verdict, "CLAIM");
+  assert.match(rev.reasons.join(" "), /reverted/);
+  assert.equal(part.verdict, "CLAIM");
+  assert.match(part.reasons.join(" "), /paid 160 USDT of the \$400 owed: \$240 still due/);
+  assert.equal(early.verdict, "PENDING");                // not due yet: no letter
+  assert.equal(early.claim, undefined);
+  assert.equal(swept.verdict, "PENDING");                // an empty shared (swept) wallet doesn't prove "unpaid" either
+  assert.equal(swept.claim, undefined);
   assert.equal(d.verdict, "PAID");                       // miner said 0, chain says 400
   assert.match(d.uncertainty.join(" "), /disagrees with the chain/);
   assert.equal(c.verdict, "CLAIM");

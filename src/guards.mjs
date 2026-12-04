@@ -11,7 +11,7 @@ import { config } from "./config.mjs";
 import { flagsCode, flagsSecurity } from "./report.mjs";
 import { REVIEW_LIMIT, fitForReview, stripComments } from "./solsrc.mjs";
 import { append, readLedger } from "./ledger.mjs";
-import { chainBalance } from "./chain.mjs";
+import { chainBalance, chainTransfer } from "./chain.mjs";
 import { balanceQueries, normChain } from "./tokens.mjs";
 import { delegate, delegateEnabled } from "./delegate.mjs";
 
@@ -128,7 +128,7 @@ export function scoutVerdict({ url, sponsor }, ev) {
 }
 
 /** Mission 15: an agreed payment has not arrived. Verify on-chain, read the terms, and draft the claim. */
-export async function claimPayout({ wallet, chain, token, txHash, sponsor, prizeUsd, termsText, dueDate, contact, label, approved }) {
+export async function claimPayout({ wallet, chain, token, txHash, sponsor, prizeUsd, termsText, dueDate, contact, label, approved, sharedWallet }) {
   if (!/^0x[0-9a-fA-F]{40}$/.test(wallet || "")) throw new Error("wallet must be a 0x address");
   if (txHash && !/^0x[0-9a-fA-F]{64}$/.test(txHash)) throw new Error("tx hash must be 0x + 64 hex chars");
   const ev = [];
@@ -142,13 +142,25 @@ export async function claimPayout({ wallet, chain, token, txHash, sponsor, prize
   // Free, deterministic second source for balances: the chain itself.
   const onchain = txHash ? null : await chainBalance(wallet, chain, token);
   if (onchain) ev.push({ ok: true, intent: "CHAIN_READ (free)", result: onchain, source: onchain.source, cost_usd: 0, ms: 0 });
+  // Same idea for a claimed payment tx: the receipt itself says whether it succeeded and how much reached our wallet.
+  const txRead = txHash ? await chainTransfer(txHash, chain, wallet, token) : null;
+  if (txRead) ev.push({ ok: true, intent: "CHAIN_READ (free)", result: txRead, source: txRead.source, cost_usd: 0, ms: 0 });
   if (!chk.ok && onchain) uncertainty.push("paid balance check unavailable: decided on the free chain read alone");
-  if (!chk.ok && !onchain) {
+  if (!chk.ok && !onchain && !txRead) {
     verdict = "PENDING";
     const empty = chk.tried.filter((t) => t.error === "empty answer").length;
     reasons.push(empty
       ? `no miner returned a ${token || "native"} balance on ${normChain(chain)} (${empty} paid answer${empty > 1 ? "s" : ""} came back empty): chain or token likely unsupported, not claiming without proof`
       : `on-chain check unavailable on ${normChain(chain)}: not claiming without proof`);
+  }
+  else if (txHash && txRead) {
+    const st = lc(r.status ?? r.answer), got = txRead.received, unit = txRead.token === "native" ? normChain(chain) + " native" : txRead.token;
+    if (!chk.ok) uncertainty.push("paid tx check unavailable: decided on the free receipt read alone");
+    else if (/confirm|success/.test(st) !== (txRead.status === "success")) uncertainty.push(`miner says the tx is ${st || "unknown"}, the receipt says ${txRead.status}: using the receipt`);
+    if (txRead.status !== "success") { verdict = "CLAIM"; reasons.push(`claimed tx ${txHash.slice(0, 10)}… reverted on ${normChain(chain)}: nothing was paid`); }
+    else if (!got) { verdict = "CLAIM"; reasons.push(`claimed tx ${txHash.slice(0, 10)}… succeeded but moved no ${unit} to ${wallet.slice(0, 6)}…${wallet.slice(-4)}`); }
+    else if (prizeUsd && got < prizeUsd * 0.99) { verdict = "CLAIM"; reasons.push(`tx ${txHash.slice(0, 10)}… paid ${got} ${unit} of the $${prizeUsd} owed: $${+(prizeUsd - got).toFixed(2)} still due`); }
+    else { verdict = "PAID"; reasons.push(`receipt of tx ${txHash.slice(0, 10)}… shows ${got} ${unit} to our wallet`); }
   }
   else if (txHash) {
     const st = lc(r.status ?? r.answer);
@@ -164,9 +176,16 @@ export async function claimPayout({ wallet, chain, token, txHash, sponsor, prize
       } else if (Number.isFinite(minerBal)) reasons.push(`chain read agrees (${onchain.balance})`);
       bal = onchain.balance;
     } else if (chk.ok) uncertainty.push("single source: no free chain read for this chain/token");
-    if (Number.isFinite(bal) && prizeUsd && bal >= prizeUsd) { verdict = "PAID"; reasons.push(`wallet holds ${bal} ${token || r.token_symbol || ""}, covers the prize`); }
+    // A wallet that also holds other money, or is swept elsewhere, proves neither "paid" nor "unpaid" by its balance.
+    if (sharedWallet) {
+      verdict = "PENDING"; reasons.push(`wallet holds ${Number.isFinite(bal) ? bal : "?"} ${token || r.token_symbol || ""}, but it is a shared wallet: its balance can't show whether this $${prizeUsd} arrived. Give the payer's tx hash`);
+    }
+    else if (Number.isFinite(bal) && prizeUsd && bal >= prizeUsd) { verdict = "PAID"; reasons.push(`wallet holds ${bal} ${token || r.token_symbol || ""}, covers the prize`); }
     else { verdict = "CLAIM"; reasons.push(`wallet holds ${Number.isFinite(bal) ? bal : "?"} ${token || r.token_symbol || ""} on ${normChain(chain)} as of ${r.as_of || "now"}: payment of $${prizeUsd} not received`); }
   }
+  // Not owed yet: no claim before the due date (the evidence is kept, nothing is drafted).
+  const due = dueDate ? Date.parse(/T/.test(dueDate) ? dueDate : dueDate + "T23:59:59Z") : NaN;
+  if (verdict === "CLAIM" && due > Date.now()) { verdict = "PENDING"; reasons.push(`not due until ${dueDate}: no claim before then`); }
   const terms = ev.find((e) => e.intent === "CONTRACT_OBLIGATION_AUDIT_GENERAL");
   if (verdict === "CLAIM" && /\? /.test(reasons.join(" "))) uncertainty.push("balance unknown");
   if (terms?.ok) reasons.push(`terms: ${terms.result?.summary || (terms.result?.obligations || []).slice(0, 2).join("; ")}`);

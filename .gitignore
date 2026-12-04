@@ -23,3 +23,6 @@ eval/deliver/heldout/ledger.jsonl
 eval/deliver/second-judge.jsonl
 eval/deliver/outsider/run-*.jsonl
 !eval/deliver/outsider/run-*.public.jsonl
+eval/claim/.queue.json
+eval/claim/.out.json
+eval/claim/m15-real.jsonl
