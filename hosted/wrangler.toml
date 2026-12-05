@@ -15,6 +15,9 @@ IP_MAX = "5"               # checks per connection (IPv4, or IPv6 /64) per UTC d
 # X402_FACILITATOR = "https://facilitator.payai.network"   # default; override only with another x402 v2 facilitator
 # X402_BASE_RPC = "https://mainnet.base.org,https://base-rpc.publicnode.com"   # default; read-only Base RPCs (settle confirmation)
 # X402_FAIL_MAX = "10"        # failed paid requests per connection per UTC day before it is refused
+# X402_DAY_CAP_UUSDC = "100000"  # paid checks' share of DAY_CAP_UUSDC per UTC day ($0.10); the free route keeps the rest
+# X402_GLOBAL_FAILS = "5"       # failed settles per UTC day (all payers) before the paid route pauses until 00:00 UTC
+# X402_JUDGE_MAX_MS = "15000"   # judging deadline; with a 10 s settle the run fits Cloudflare's ~30 s after-disconnect window
 
 [[durable_objects.bindings]]
 name = "BUDGET"

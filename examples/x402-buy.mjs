@@ -7,6 +7,7 @@
 //
 //   node examples/x402-buy.mjs --pay-to 0x... [--url https://donecheck.swiftbotlab.workers.dev/x402/check] \
 //        [--task "..."] [--result "..."] [--amount 10000] [--pay]
+//   BUYER_KEY=0x... node examples/x402-buy.mjs --fetch-result <nonce>   # a result kept after a late settlement (signs the nonce)
 import { privateKeyToAccount } from "viem/accounts";
 import { getAddress } from "viem";
 
@@ -28,6 +29,20 @@ if (!/^\d{1,9}$/.test(opt.amount) || Number(opt.amount) > 1000000) die("--amount
 const body = JSON.stringify({ task: opt.task, result: opt.result });
 const post = (headers = {}) => fetch(opt.url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body, signal: AbortSignal.timeout(90000) });
 
+// A result the server kept because the settlement was confirmed only after it answered: prove you are the payer by signing the nonce.
+const fr = flag("fetch-result", "");
+if (fr) {
+  if (!/^0x[0-9a-fA-F]{64}$/.test(fr)) die("--fetch-result <nonce> (0x + 64 hex)");
+  const key = process.env.BUYER_KEY || "";
+  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) die("set BUYER_KEY (the paying key) in the environment; it is never printed");
+  const n = fr.toLowerCase(), sig = await privateKeyToAccount(key).signMessage({ message: `donecheck x402 result ${n}` });
+  const r = await fetch(new URL(`/x402/result/${n}`, opt.url), { headers: { "X-RESULT-SIGNATURE": sig }, signal: AbortSignal.timeout(30000) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status !== 200) die(`HTTP ${r.status}: ${j.error || ""}`);
+  console.log(`verdict: ${clean(j.verdict)}  ${clean((j.reasons || []).join(" | "))}`);
+  if (/^0x[0-9a-fA-F]{64}$/.test(String(j.payment?.tx))) console.log(`settled on Base: https://basescan.org/tx/${j.payment.tx}`);
+  process.exit(0);
+}
 const first = await post();
 if (first.status !== 402) die(`expected 402, got HTTP ${first.status}: ${(await first.text()).slice(0, 300)}`);
 const h = first.headers.get("payment-required");
@@ -67,7 +82,8 @@ const paid = await post({ "PAYMENT-SIGNATURE": b64(payload) });
 const out = await paid.json().catch(() => ({}));
 const settle = paid.headers.get("payment-response");
 const until = new Date(Number(authorization.validBefore) * 1000).toISOString();
-if (paid.status !== 200) die(`HTTP ${paid.status}: ${out.error || JSON.stringify(out).slice(0, 300)}\nThe authorization you signed can be used until ${until}. If your USDC balance on Base is unchanged after that, you were not charged.`);
+if (paid.status !== 200) die(`HTTP ${paid.status}: ${out.error || JSON.stringify(out).slice(0, 300)}\nThe authorization you signed can be used until ${until}. If your USDC balance on Base is unchanged after that, you were not charged.`
+  + (out.result_url ? `\nIf it does settle, fetch the result later with: node examples/x402-buy.mjs --url ${opt.url} --fetch-result ${authorization.nonce}` : ""));
 console.log(`verdict: ${clean(out.verdict)}  ${clean((out.reasons || []).join(" | "))}`);
 if (out.receipt) console.log(`Telegraph receipt: ${clean(out.receipt.receipt_hash)} (epoch ${clean(out.receipt.epoch_id)})`);
 let tx = null; try { tx = settle ? unb64(settle).transaction : out.payment?.tx; } catch {}
