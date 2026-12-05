@@ -13,6 +13,8 @@ IP_MAX = "5"               # checks per connection (IPv4, or IPv6 /64) per UTC d
 # EVM address (the route answers 503 while it is unset). Set it in the dashboard or: wrangler secret put X402_PAY_TO
 # X402_PAY_TO = "0xYOUR_PAYOUT_ADDRESS"
 # X402_FACILITATOR = "https://facilitator.payai.network"   # default; override only with another x402 v2 facilitator
+# X402_BASE_RPC = "https://mainnet.base.org,https://base-rpc.publicnode.com"   # default; read-only Base RPCs (settle confirmation)
+# X402_FAIL_MAX = "10"        # failed paid requests per connection per UTC day before it is refused
 
 [[durable_objects.bindings]]
 name = "BUDGET"

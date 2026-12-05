@@ -11,7 +11,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import { deliverVerdict } from "../src/verdict.mjs";
 import { parseEscrowOption, escrowMessage, ESCROW_NETWORK } from "../src/escrowmsg.mjs";
 import { PAGE } from "./page.mjs";
-import { requirements, paymentRequired, b64json, unb64json, checkPayload, facilitator, facilitatorUrl, isTxHash } from "./x402.mjs";
+import { requirements, paymentRequired, b64json, unb64json, checkPayload, facilitator, facilitatorUrl, isTxHash, facCode, judgeWindow, rpcList, confirmTransfer, authorizationOutcome, X402_AMOUNT } from "./x402.mjs";
+const X402_AMOUNT_N = Number(X402_AMOUNT);
 
 const JUDGE = "TASK_EXECUTION_QUALITY_GENERAL", FALLBACK = "LLM_OUTPUT_EVALUATION_GENERAL";
 const PRICE = 10000;            // μUSDC the judge is offered per request ($0.01)
@@ -112,12 +113,13 @@ export async function askEscrow(node, account, intent, params, fetchImpl = fetch
 const LEDGER_MAX = 500;
 export function ledgerRow(rec, via, own = null, x402 = null) {
   if (!rec || typeof rec !== "object") return null;
+  if (x402 && !(x402.paid && /^0x[0-9a-f]{64}$/i.test(String(x402.tx || "")))) return null;   // an unpaid verdict is never published
   const h = String(rec.receipt_hash || ""), e = Number(rec.epoch_id), i = String(rec.intent || ""), m = String(rec.miner_id ?? ""), v = String(rec.verdict || "");
   if (!/^0x[0-9a-f]{64}$/i.test(h) || !Number.isInteger(e) || e < 0 || e > 1e9 || !/^[A-Z_]{3,64}$/.test(i) || !["SUBMIT", "FIX", "HOLD"].includes(v)) return null;
   const a = String(rec.answer_id ?? "");
   return { ts: new Date().toISOString(), verdict: v, intent: i, miner_id: /^\d{1,12}$/.test(m) ? m : null, answer_id: /^\d{1,12}$/.test(a) ? a : null, epoch_id: e, receipt_hash: h.toLowerCase(), via,
-    // Paid x402 checks: who "x402" plus the Base settle tx (never the buyer's address); a check that was not settled says so.
-    ...(x402 ? (x402.paid && /^0x[0-9a-f]{64}$/i.test(String(x402.tx || "")) ? { who: "x402", x402_tx: String(x402.tx).toLowerCase() } : { who: "x402 (not settled)" })
+    // Paid x402 checks: who "x402" plus the Base settle tx (the row stores no buyer address; the tx on Basescan shows it).
+    ...(x402 ? { who: "x402", x402_tx: String(x402.tx).toLowerCase(), confirmed: false }
       : { who: own === null ? "before split" : own ? "ours" : "outside" }) };
 }
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -140,7 +142,7 @@ export function ledgerPage(rows, node, checked = {}, checkedAt = null) {
     const old = !("answer_id" in r); // rows written before 4 Dec 2026 stored the answer body's id in miner_id
     return { miner: node ?? (old ? "" : r.miner_id ?? ""), answer: old ? r.miner_id ?? "" : r.answer_id ?? "" };
   };
-  const tr = rows.map((r) => { const d = ids(r); return `<tr><td>${esc(r.ts.slice(0, 16).replace("T", " "))}Z</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td><td>${esc(r.via)}</td><td>${r.x402_tx ? `<a href="https://basescan.org/tx/${esc(r.x402_tx)}">x402 sale</a>` : esc(r.who || "before split")}</td><td class="m">${esc(d.miner)}</td><td class="s">${esc(d.answer)}</td><td>${esc(r.epoch_id)}</td>`
+  const tr = rows.map((r) => { const d = ids(r); return `<tr><td>${esc(r.ts.slice(0, 16).replace("T", " "))}Z</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td><td>${esc(r.via)}</td><td>${r.x402_tx ? `<a href="https://basescan.org/tx/${esc(r.x402_tx)}">${r.confirmed === true ? "x402 sale" : r.confirmed === false ? "x402 (confirming)" : "x402 (not found on chain)"}</a>` : esc(r.who || "before split")}</td><td class="m">${esc(d.miner)}</td><td class="s">${esc(d.answer)}</td><td>${esc(r.epoch_id)}</td>`
     + `<td><a class="h" href="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}" data-u="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}">${esc(r.receipt_hash.slice(0, 10))}…${esc(r.receipt_hash.slice(-6))}</a></td><td class="s">${esc(checked[r.receipt_hash] || "checked in your browser")}</td></tr>`; }).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>done-check ledger</title><style>
 :root{color-scheme:light dark;--fg:#16181c;--mut:#5b616b;--bg:#fff;--ln:#e2e5ea;--ok:#13795b;--bad:#b42318;--hold:#9a6700}
@@ -151,7 +153,7 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln);white-sp
 .SUBMIT{color:var(--ok)}.FIX{color:var(--bad)}.HOLD{color:var(--hold)}.v{font-weight:700}.s{color:var(--mut)}button{font:inherit;padding:6px 12px;margin:0 0 12px}</style></head><body><main>
 <h1>done-check ledger</h1>
 <p>Every judged check made through this hosted service since the ledger was added (27 Nov 2026): verdict, the Telegraph receipt and where to verify it on the node. Testnet only (Ethereum Sepolia escrow, test USDC). No task text, result, address or connection is stored. Checks made before 27 Nov are listed in the project's evidence files. The node answers 200 for a receipt once its epoch block is recorded.</p>
-<p><b>Paid checks.</b> Rows marked "x402 sale" were bought on the paid route (POST /x402/check, $0.01 USDC on Base mainnet over x402); the link opens the settlement transaction on Basescan. The Miners behind every check are still paid on Telegraph testnet. Paid checks are counted apart from the free hosted checks in <a href="/api/stats">/api/stats</a> (<code>x402</code>).</p>
+<p><b>Paid checks.</b> Rows marked "x402 sale" were bought on the paid route (POST /x402/check, $0.01 USDC on Base mainnet over x402); the link opens the settlement transaction on Basescan (Basescan shows the buyer address; this page stores none). A sale is marked "x402 sale" once the USDC transfer is confirmed on Base, "x402 (confirming)" until then. Checks whose payment did not settle are never listed. The Miners behind every check are still paid on Telegraph testnet. Paid checks are counted apart from the free hosted checks in <a href="/api/stats">/api/stats</a> (<code>x402</code>).</p>
 <p>Each receipt was checked on the node by this server when the page was built${checkedAt ? ` (${esc(checkedAt.slice(0, 16).replace("T", " "))} UTC)` : ""}, and your browser checks it again on the node directly when the page opens.</p>
 <p><b>Two ids per answer.</b> "miner (node)" is the Miner the receipt paid, as the node's epoch block names it; this is the id to check. "answer id" is the id in the answer body the node returned. Until about 2 Dec 2026 the two differed for most Miners (one answer id appears under more than one node id), and until 4 Dec this page showed the answer id in its miner column. It now shows the node's id, read from the epoch block.</p><button id="c">Check again</button>
 <div class="wrap"><table><thead><tr><th>time (UTC)</th><th>verdict</th><th>client</th><th>who</th><th>miner (node)</th><th>answer id</th><th>epoch</th><th>receipt</th><th>on the node</th></tr></thead><tbody>${tr || '<tr><td colspan="9">No judged checks recorded yet.</td></tr>'}</tbody></table></div>
@@ -162,42 +164,118 @@ document.getElementById("c").onclick=ck;ck();</script>
 </main></body></html>`;
 }
 
-/** Budget keeper: one instance for the whole service. Storage: day, spent and reserved μUSDC, checks per client. */
+/** Budget keeper: one instance for the whole service. Storage: day, spent and reserved μUSDC, checks per client; for the paid route
+ *  also per-connection failure counts, per-payer locks and failed settles (in the day's state), and one key per payment nonce. */
+const X402_FAIL_MAX = 10, X402_PAYER_FAILS = 2, NONCE_INDEX_MAX = 20000, STALE_MS = 10 * 60 * 1000;
 export class Budget {
   constructor(ctx, env) { this.ctx = ctx; this.env = env; }
   async state() {
     const day = utcDay();
     let s = await this.ctx.storage.get("s");
     if (!s || s.day !== day) s = { day, spent: 0, reserved: 0, clients: {} };
+    s.xfail = s.xfail || {}; s.payers = s.payers || {};
     return s;
   }
-  /** Reserves the worst case for one check. Returns { ok, reason, left }. */
-  async reserve(client, paid = false) {
+  /** Budget part of a reservation. spent_out: what was really spent leaves no room (stop for the day); otherwise the room is only
+   *  held by checks in flight (busy, retry soon). */
+  room(s) {
+    const cap = Number(this.env.DAY_CAP_UUSDC || 200000);
+    if (s.spent + RESERVE > cap) return { ok: false, spent_out: true, reason: "today's testnet budget for the hosted check is used up; it resets at 00:00 UTC (or run it yourself, see the tutorial)" };
+    if (s.spent + s.reserved + RESERVE > cap) return { ok: false, busy: true, reason: "the hosted check is busy (today's budget is held by checks in flight); retry in a minute" };
+    return { ok: true };
+  }
+  /** Reserves the worst case for one free check. Returns { ok, reason, spent_out, busy, left }. */
+  async reserve(client) {
     const cap = Number(this.env.DAY_CAP_UUSDC || 200000), ipMax = Number(this.env.IP_MAX || 5);
     const s = await this.state();
-    // Paid (x402) checks skip the per-connection free limit; the global daily cap applies to everyone.
-    if (!paid && (s.clients[client] || 0) >= ipMax) return { ok: false, reason: `this connection has used its ${ipMax} checks for today (UTC)` };
-    if (s.spent + s.reserved + RESERVE > cap) return { ok: false, reason: "today's testnet budget for the hosted check is used up; it resets at 00:00 UTC (or run it yourself, see the tutorial)" };
-    if (!paid) s.clients[client] = (s.clients[client] || 0) + 1;
-    s.reserved += RESERVE;
+    if ((s.clients[client] || 0) >= ipMax) return { ok: false, reason: `this connection has used its ${ipMax} checks for today (UTC)` };
+    const room = this.room(s); if (!room.ok) return room;
+    s.clients[client] = (s.clients[client] || 0) + 1; s.reserved += RESERVE;
     await this.ctx.storage.put("s", s);
     return { ok: true, left: cap - s.spent - s.reserved };
   }
-  /** Releases the reservation and books what was actually signed (failed signed requests included). */
-  /** Gives back one reservation without counting a check (a paid call whose payment did not verify). */
-  async release() { const s = await this.state(); s.reserved = Math.max(0, s.reserved - RESERVE); await this.ctx.storage.put("s", s); return { ok: true }; }
-  /** x402 replay guard, one storage key per payment nonce: claim (refused if pending or used), release (nothing ran), used (a check ran). */
-  async nonce(nonce, op) {
-    if (!/^0x[0-9a-f]{64}$/.test(nonce)) return { ok: false };
-    const k = `n:${nonce}`, cur = await this.ctx.storage.get(k), now = Date.now();
-    if (op === "claim") {
-      if (cur && (cur.s === "used" || (cur.s === "pending" && now - cur.ts < 300000))) return { ok: false };
-      await this.ctx.storage.put(k, { s: "pending", ts: now }); return { ok: true };
-    }
-    if (op === "release") { if (cur?.s === "pending") await this.ctx.storage.put(k, { s: "free", ts: now }); return { ok: true }; }
-    if (op === "used") { await this.ctx.storage.put(k, { s: "used", ts: now }); return { ok: true }; }
-    return { ok: false };
+  // ---- paid route (x402) ----
+  /** Read-only gate before the facilitator is asked: connection failure limit, replayed nonce, payer locked or blocked. */
+  async x402gate(nonce, payer, ip) {
+    const s = await this.state(), lim = Number(this.env.X402_FAIL_MAX || X402_FAIL_MAX);
+    if ((s.xfail[ip] || 0) >= lim) return { ok: false, status: 429, reason: `this connection has had ${lim} failed paid requests today (UTC); try again tomorrow` };
+    const n = await this.ctx.storage.get(`n:${nonce}`);
+    if (n) return { ok: false, status: 409, reason: "this payment was already used; sign a new one" };
+    const p = s.payers[payer];
+    if (p && p.fails >= X402_PAYER_FAILS) return { ok: false, status: 403, reason: "payments from this address failed to settle twice today (UTC); try again tomorrow" };
+    if (p && p.lock && Date.now() - p.lock < STALE_MS) return { ok: false, status: 409, reason: "a paid check from this address is in progress; wait for it to finish" };
+    return { ok: true };
   }
+  async x402fail(ip) { const s = await this.state(); s.xfail[ip] = (s.xfail[ip] || 0) + 1; await this.ctx.storage.put("s", s); return { ok: true }; }
+  /** After /verify: claims the nonce, locks the payer and reserves the budget in one step (the Durable Object runs it atomically).
+   *  The nonce record is the bookkeeping record of the paid check until x402done. */
+  async x402claim(nonce, payer, vb) {
+    const g = await this.x402gate(nonce, payer, "-"); if (!g.ok) return g;
+    const s = await this.state(), room = this.room(s);
+    if (!room.ok) return { ...room, status: room.spent_out ? 429 : 503 };
+    const idx = (await this.ctx.storage.get("NX")) || [];
+    if (idx.length >= NONCE_INDEX_MAX) return { ok: false, status: 503, reason: "busy; retry in a few minutes" };
+    s.reserved += RESERVE; s.payers[payer] = { ...(s.payers[payer] || { fails: 0 }), lock: Date.now() };
+    await this.ctx.storage.put(`n:${nonce}`, { s: "pending", ts: Date.now(), vb, payer, day: s.day });
+    idx.push(nonce); await this.ctx.storage.put("NX", idx);
+    await this.ctx.storage.put("s", s);
+    await this.schedule();
+    return { ok: true };
+  }
+  /** Ends a claimed paid check. outcome: "paid" (settled: ledger row + booked) | "unjudged" (no verdict: not settled) |
+   *  "settle_failed" (judged, not paid: counts against the payer) | "release" (nothing ran: the nonce is forgotten). */
+  async x402done(a) {
+    const k = `n:${a.nonce}`, cur = await this.ctx.storage.get(k);
+    if (!cur || cur.s !== "pending") return { ok: false };
+    const s0 = await this.state(), p = s0.payers[cur.payer];
+    if (p) { p.lock = null; if (a.outcome === "settle_failed") p.fails = (p.fails || 0) + 1; }
+    await this.ctx.storage.put("s", s0);
+    if (a.outcome === "release") {
+      await this.ctx.storage.delete(k);
+      const idx = ((await this.ctx.storage.get("NX")) || []).filter((x) => x !== a.nonce); await this.ctx.storage.put("NX", idx);
+      return this.release();
+    }
+    await this.ctx.storage.put(k, { ...cur, s: "used", outcome: a.outcome });
+    const paid = a.outcome === "paid";
+    return this.settle(a.spent, !!a.exhausted, !!a.judged, "x402", paid ? a.rec : null, false,
+      { paid, tx: paid ? a.tx : null, amount: X402_AMOUNT_N, outcome: a.outcome });
+  }
+  /** On-chain confirmation of a settle tx (USDC Transfer to payTo): only confirmed sales count as sales and revenue. */
+  async x402confirm(tx, ok) {
+    if (!/^0x[0-9a-f]{64}$/.test(tx)) return { ok: false };
+    const t = (await this.ctx.storage.get("t")) || {}, x = t.x402; if (!x) return { ok: false };
+    const L = (await this.ctx.storage.get("L")) || [], row = L.find((r) => r.x402_tx === tx && r.confirmed === false);
+    if (!row) return { ok: false };
+    x.settled_unconfirmed = Math.max(0, (x.settled_unconfirmed || 0) - 1);
+    if (ok === true) { row.confirmed = true; x.sales += 1; x.revenue_uusdc += X402_AMOUNT_N; x.last_tx = tx; }
+    else { row.confirmed = "not found on chain"; x.not_confirmed = (x.not_confirmed || 0) + 1; }
+    await this.ctx.storage.put("L", L); await this.ctx.storage.put("t", t);
+    return { ok: true };
+  }
+  async schedule() { try { if (this.ctx.storage.setAlarm && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 5 * 60 * 1000); } catch {} }
+  /** Durable Object alarm: forgets used nonces once their authorization has expired (they can no longer be settled), and closes
+   *  paid checks left pending by a crash (reservation and payer lock released, nonce kept as used until it expires). */
+  async alarm() {
+    const now = Date.now(), idx = (await this.ctx.storage.get("NX")) || [], keep = [];
+    for (const n of idx) {
+      const r = await this.ctx.storage.get(`n:${n}`);
+      if (!r) continue;
+      if (r.s === "pending" && now - r.ts > STALE_MS) {
+        const s = await this.state(); if (r.day === s.day) s.reserved = Math.max(0, s.reserved - RESERVE);
+        if (s.payers[r.payer]) s.payers[r.payer].lock = null; await this.ctx.storage.put("s", s);
+        await this.ctx.storage.put(`n:${n}`, { ...r, s: "used", outcome: "stale" }); keep.push(n); continue;
+      }
+      if (r.s === "used" && now > (Number(r.vb) + 60) * 1000) { await this.ctx.storage.delete(`n:${n}`); continue; }
+      keep.push(n);
+    }
+    await this.ctx.storage.put("NX", keep);
+    if (keep.length && this.ctx.storage.setAlarm) await this.ctx.storage.setAlarm(now + 5 * 60 * 1000);
+    return { kept: keep.length };
+  }
+  // ---- booking ----
+  /** Gives back one reservation without counting a check. */
+  async release() { const s = await this.state(); s.reserved = Math.max(0, s.reserved - RESERVE); await this.ctx.storage.put("s", s); return { ok: true, left: Math.max(0, Number(this.env.DAY_CAP_UUSDC || 200000) - s.spent - s.reserved) }; }
+  /** Releases the reservation and books what was actually signed (failed signed requests included). */
   async settle(spentUusdc, exhausted = false, judged = false, via = "other", rec = null, own = false, x402 = null) {
     const cap = Number(this.env.DAY_CAP_UUSDC || 200000);
     const s = await this.state();
@@ -209,15 +287,17 @@ export class Budget {
     // Split since 29 Nov 2026: checks we ran ourselves vs everyone else. Counts from before the split stay in 'before_split' (mixed).
     if (!t.split) { t.split = { since: new Date().toISOString(), own: { checks: 0, judged: 0 }, outside: { checks: 0, judged: 0 }, before_split: { checks: t.checks - 1, judged: t.judged - (judged ? 1 : 0) } }; }
     if (x402) {
-      // Paid x402 checks are counted apart from the free hosted checks: sales (settled on Base), revenue, and checks not settled.
-      t.x402 = t.x402 || { network: "eip155:8453", sales: 0, revenue_uusdc: 0, not_settled: 0, last_tx: null };
-      if (x402.paid && /^0x[0-9a-f]{64}$/i.test(String(x402.tx || ""))) { t.x402.sales += 1; t.x402.revenue_uusdc += Number(x402.amount) || 0; t.x402.last_tx = String(x402.tx).toLowerCase(); }
+      // Paid x402 checks are counted apart from the free hosted checks. sales and revenue count only sales confirmed on Base.
+      t.x402 = t.x402 || { network: "eip155:8453", sales: 0, revenue_uusdc: 0, settled_unconfirmed: 0, not_settled: 0, unjudged: 0, last_tx: null };
+      if (x402.paid && /^0x[0-9a-f]{64}$/i.test(String(x402.tx || ""))) t.x402.settled_unconfirmed = (t.x402.settled_unconfirmed || 0) + 1;
+      else if (x402.outcome === "unjudged") t.x402.unjudged = (t.x402.unjudged || 0) + 1;
       else t.x402.not_settled += 1;
     } else { const k = own ? "own" : "outside"; t.split[k].checks += 1; if (judged) t.split[k].judged += 1; }
     t.days[s.day] = { checks: (t.days[s.day]?.checks || 0) + 1, connections: Object.keys(s.clients).length };
     for (const d of Object.keys(t.days).sort().slice(0, -60)) delete t.days[d];
     await this.ctx.storage.put("t", t);
-    const row = ledgerRow(rec, via, own, x402);
+    // A paid check gets a ledger row only once it is settled (an unpaid verdict is never published).
+    const row = x402 && !x402.paid ? null : ledgerRow(rec, via, own, x402);
     if (row) { const L = (await this.ctx.storage.get("L")) || []; L.push(row); await this.ctx.storage.put("L", L.slice(-LEDGER_MAX)); }
     s.reserved = Math.max(0, s.reserved - RESERVE); s.spent += Math.max(0, Number(spentUusdc) || 0);
     if (exhausted) s.spent = Math.max(s.spent, cap);   // the escrow is empty: stop for the day
@@ -230,11 +310,20 @@ export class Budget {
   // Classic Durable Object fetch interface (internal only: the binding is not reachable from the internet).
   async fetch(request) {
     const op = new URL(request.url).pathname.slice(1), a = request.method === "POST" ? await request.json() : {};
-    if (op === "reserve") return Response.json(await this.reserve(String(a.client || ""), a.paid === true));
+    const hex32 = (x) => (/^0x[0-9a-f]{64}$/.test(String(x)) ? String(x) : null), addr = (x) => (/^0x[0-9a-f]{40}$/.test(String(x)) ? String(x) : null);
+    if (op === "reserve") return Response.json(await this.reserve(String(a.client || "")));
     if (op === "release") return Response.json(await this.release());
-    if (op === "nonce") return Response.json(await this.nonce(String(a.nonce || ""), String(a.op || "")));
-    if (op === "settle") return Response.json(await this.settle(a.spent, !!a.exhausted, !!a.judged, viaOf(a.via), a.rec || null, a.own === true,
-      a.x402 && typeof a.x402 === "object" ? { paid: a.x402.paid === true, tx: a.x402.tx, amount: a.x402.amount } : null));
+    if (op === "settle") return Response.json(await this.settle(a.spent, !!a.exhausted, !!a.judged, viaOf(a.via), a.rec || null, a.own === true));
+    if (op.startsWith("x402")) {
+      const nonce = hex32(a.nonce), payer = addr(a.payer);
+      if (op === "x402gate") return Response.json(nonce && payer ? await this.x402gate(nonce, payer, String(a.ip || "")) : { ok: false, status: 400, reason: "bad payment" });
+      if (op === "x402fail") return Response.json(await this.x402fail(String(a.ip || "")));
+      if (op === "x402claim") return Response.json(nonce && payer && Number.isInteger(a.vb) ? await this.x402claim(nonce, payer, a.vb) : { ok: false, status: 400, reason: "bad payment" });
+      if (op === "x402done" && nonce && ["paid", "unjudged", "settle_failed", "release"].includes(a.outcome))
+        return Response.json(await this.x402done({ nonce, outcome: a.outcome, spent: a.spent, exhausted: a.exhausted, judged: a.judged, rec: a.rec || null, tx: hex32(a.tx) }));
+      if (op === "x402confirm") return Response.json(await this.x402confirm(String(a.tx || ""), a.ok));
+      if (op === "x402alarm") return Response.json(await this.alarm());
+    }
     if (op === "ledger") return Response.json(await this.ledger());
     if (op === "left") return Response.json(await this.left());
     if (op === "stats") return Response.json(await this.stats());
@@ -275,12 +364,17 @@ const SPENT_MSG = "today's testnet budget for the hosted check is used up; it re
 
 /** The judging itself (shared by /api/check, /mcp and /x402/check): judge, then fallback, on the Telegraph escrow rail.
  *  Returns { out, spent, exhausted, v, missing, rec }. Throws only on unexpected errors. */
-async function judgeOnce(inp, env, fetchImpl) {
+async function judgeOnce(inp, env, fetchImpl, deadlineMs = null) {
   const node = env.TELEGRAPH_NODE || "https://devnode.telegraphprotocol.com";
   let spent = 0, out = null, exhausted = false;
   const account = privateKeyToAccount(env.DONECHECK_PAYER_KEY);
+  // Hard deadline (paid route): every node request is aborted at deadlineMs, and the fallback is not tried after it.
+  const f = deadlineMs === null ? fetchImpl : (u, init = {}) => {
+    const left = deadlineMs - Date.now(); if (left <= 0) return Promise.reject(new Error("deadline"));
+    const sig = AbortSignal.timeout(left); return fetchImpl(u, { ...init, signal: init.signal ? AbortSignal.any([init.signal, sig]) : sig }); };
   for (const [intent, params] of [[JUDGE, { task: inp.task, result: inp.result }], [FALLBACK, { task: inp.task, output: inp.result }]]) {
-    const a = await askEscrow(node, account, intent, params, fetchImpl);
+    if (deadlineMs !== null && Date.now() >= deadlineMs) break;
+    const a = await askEscrow(node, account, intent, params, f);
     spent += a.signed || 0;
     if (a.fundsOut) { exhausted = true; break; }
     if (a.ok) { out = a; break; }
@@ -304,7 +398,7 @@ async function check(request, env, fetchImpl, ctx) {
   if (!/^0x[0-9a-fA-F]{64}$/.test(env.DONECHECK_PAYER_KEY || "")) return json({ error: "the hosted check is not configured" }, 503);
   if (isSpent(env)) return json({ error: SPENT_MSG }, 429);
   let r; try { r = await bud(env, "reserve", { client: await clientKey(request.headers.get("cf-connecting-ip")) }); } catch { return json({ error: "budget keeper unavailable; nothing was spent" }, 503); }
-  if (!r.ok) { if (/budget/.test(r.reason)) markSpent(env); return json({ error: r.reason }, 429); }
+  if (!r.ok) { if (r.spent_out) markSpent(env); return json({ error: r.reason }, r.busy ? 503 : 429, r.busy ? { "retry-after": "60" } : {}); }
   let spent = 0, judged = false, settled = false;
   // Release the reservation whatever happens (also if the visitor disconnects): waitUntil keeps the settle alive.
   const origin = request.headers.get("origin"), via = viaOf(request.headers.get("x-donecheck-client"), !!origin && origin === new URL(request.url).origin);
@@ -323,11 +417,15 @@ async function check(request, env, fetchImpl, ctx) {
 }
 
 // Paid route: POST /x402/check, the same check sold for $0.01 USDC on Base mainnet over x402 v2 ("exact", EIP-3009).
-// Order: config -> input -> (no PAYMENT-SIGNATURE: 402) -> payload matches our requirements exactly -> nonce claimed (replay) ->
-// Telegraph-side daily budget reserved -> facilitator /verify -> the check -> only with a judged verdict: facilitator /settle -> 200.
-// When the check cannot produce a judged verdict or the budget is spent, nothing is settled: the buyer is not charged.
+// Order: config -> input -> (no PAYMENT-SIGNATURE: 402) -> payload matches our requirements exactly -> read-only gate (connection
+// failure limit, replayed nonce, payer busy or blocked) -> facilitator /verify -> enough time left to judge and settle -> claim (nonce +
+// payer lock + budget reservation, atomic in the Durable Object) -> the check, with a hard deadline 20 s before the authorization
+// expires -> only with a judged verdict: facilitator /settle -> 200. No verdict leaves the worker, and none is published, unless the
+// payment settled. Judging, settling and booking run inside ctx.waitUntil, so a buyer who disconnects can't cut them short.
 // Paid calls skip the per-connection free limit (IP_MAX) but share the global testnet DAY_CAP_UUSDC with free checks.
 const X_CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE" };
+const iso = (sec) => new Date(sec * 1000).toISOString().replace(".000Z", "Z");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function x402check(request, env, fetchImpl, ctx) {
   const req = requirements(env.X402_PAY_TO);
   if (!req || !/^0x[0-9a-fA-F]{64}$/.test(env.DONECHECK_PAYER_KEY || "")) return json({ error: "the paid route is not configured" }, 503, X_CORS);
@@ -342,40 +440,76 @@ async function x402check(request, env, fetchImpl, ctx) {
   if (isSpent(env)) return json({ error: SPENT_MSG + "; nothing was charged" }, 429, X_CORS);
   const hdr = request.headers.get("payment-signature");
   if (!hdr) return ask("PAYMENT-SIGNATURE header is required");
+  const ip = await clientKey(request.headers.get("cf-connecting-ip"));
+  const failed = async (r) => { await bud(env, "x402fail", { ip }).catch(() => {}); return r; };   // counts toward X402_FAIL_MAX
   const p = unb64json(hdr), chk = checkPayload(p, req);
-  if (!chk.ok) return ask(chk.error);
-  // Replay: one nonce, one check. Claimed before anything is spent; released only when nothing was run.
-  let n; try { n = await bud(env, "nonce", { nonce: chk.nonce, op: "claim" }); } catch { return json({ error: "budget keeper unavailable; nothing was charged" }, 503, X_CORS); }
-  if (!n.ok) return json({ error: "this payment was already used; sign a new one", ...paymentRequired(req, resource) }, 409, X_CORS);
-  const release = () => bud(env, "nonce", { nonce: chk.nonce, op: "release" }).catch(() => {});
-  let r; try { r = await bud(env, "reserve", { client: "x402", paid: true }); } catch { await release(); return json({ error: "budget keeper unavailable; nothing was charged" }, 503, X_CORS); }
-  if (!r.ok) { if (/budget/.test(r.reason)) markSpent(env); await release(); return json({ error: r.reason + "; nothing was charged" }, 429, X_CORS); }
+  if (!chk.ok) return failed(ask(chk.error));
+  let g; try { g = await bud(env, "x402gate", { nonce: chk.nonce, payer: chk.payer, ip }); } catch { return json({ error: "budget keeper unavailable; nothing was charged" }, 503, X_CORS); }
+  if (!g.ok) return g.status === 429 ? json({ error: g.reason }, 429, X_CORS) : failed(json({ error: g.reason, ...paymentRequired(req, resource) }, g.status || 409, X_CORS));
   const ver = await facilitator(fac, "verify", p, req, fetchImpl, 15000);
   if (ver.isValid !== true) {
-    await bud(env, "release", {}).catch(() => {}); await release();
-    return ask(`payment not valid: ${String(ver.invalidReason || ver.error || "rejected by the facilitator").slice(0, 200)}`);
+    const msg = `payment not valid: ${facCode(ver.invalidReason || (ver.error ? "facilitator_unavailable" : ""))}`;
+    return ver.error ? ask(msg) : failed(ask(msg));
   }
-  let j;
-  try { j = await judgeOnce(inp, env, fetchImpl); }
-  catch { j = null; }
-  // From here the nonce stays used (testnet judging was paid for), whether or not the buyer is charged.
-  await bud(env, "nonce", { nonce: chk.nonce, op: "used" }).catch(() => {});
-  const book = (x402) => { const pr = bud(env, "settle", { spent: j?.spent || 0, exhausted: !!j?.exhausted, judged: !!j?.out, via: "x402", rec: j?.rec || null, x402 });
-    ctx?.waitUntil?.(pr.catch(() => {})); return pr; };
-  if (!j || !j.out) {
-    let left = 0; try { left = (await book({ paid: false })).left; } catch {}
-    const why = !j ? "the check failed" : j.exhausted ? SPENT_MSG : "no Telegraph Miner answered";
-    return json({ error: `${why}; the payment was NOT settled, you were not charged`, verdict: "HOLD", budget_left_usd: left / 1e6 }, j?.exhausted ? 429 : 503, X_CORS);
+  const win = judgeWindow(chk.vb, Date.now(), Number(env.X402_JUDGE_MAX_MS) || 75000);
+  if (!win.ok) return ask(`this authorization expires at ${iso(chk.vb)}, too soon to judge and settle it; sign a new one (nothing was charged)`);
+  let c; try { c = await bud(env, "x402claim", { nonce: chk.nonce, payer: chk.payer, vb: chk.vb }); } catch { return json({ error: "budget keeper unavailable; nothing was charged" }, 503, X_CORS); }
+  if (!c.ok) {
+    if (c.spent_out) markSpent(env);
+    return json({ error: `${c.reason}; nothing was charged` }, c.status || 503, { ...X_CORS, ...(c.busy ? { "retry-after": "60" } : {}) });
   }
-  const st = await facilitator(fac, "settle", p, req, fetchImpl, 30000);
-  if (st.success !== true || !isTxHash(st.transaction)) {
-    try { await book({ paid: false }); } catch {}
-    return ask(`settlement failed: ${String(st.errorReason || st.error || "unknown").slice(0, 200)}; the result is withheld and you were not charged`);
+  const work = paidRun(inp, p, req, chk, win, fac, env, fetchImpl, ctx, ask);
+  ctx?.waitUntil?.(work.catch(() => {}));
+  return work;
+}
+
+/** Everything after the claim: judge, settle, book. Always ends the claim with exactly one x402done. */
+async function paidRun(inp, p, req, chk, win, fac, env, fetchImpl, ctx, ask) {
+  let ended = false;
+  const done = async (o) => { if (ended) return null; ended = true; try { return await bud(env, "x402done", { nonce: chk.nonce, ...o }); } catch { return null; } };
+  try {
+    let timer, j = null;
+    try {
+      j = await Promise.race([judgeOnce(inp, env, fetchImpl, win.deadlineMs),
+        new Promise((r) => { timer = setTimeout(() => r(null), Math.max(0, win.deadlineMs - Date.now()) + 2000); })]);
+    } catch { j = null; } finally { clearTimeout(timer); }
+    if (!j || !j.out) {
+      await done({ outcome: "unjudged", spent: j ? j.spent : RESERVE, exhausted: !!j?.exhausted, judged: false });
+      const why = !j ? "the check did not finish in time" : j.exhausted ? SPENT_MSG : "no Telegraph Miner answered";
+      return json({ error: `${why}. Your payment was not submitted for settlement, so you were not charged; this server will not use it (it expires at ${iso(chk.vb)}).` },
+        j?.exhausted ? 429 : 503, X_CORS);
+    }
+    const settleMs = Math.max(1000, Math.min(30000, chk.vb * 1000 - Date.now() - 2000));
+    const st = await facilitator(fac, "settle", p, req, fetchImpl, settleMs);
+    let tx = st.success === true && isTxHash(st.transaction) ? st.transaction.toLowerCase() : null;
+    if (!tx) {
+      // The facilitator did not confirm. Ask Base what happened to the authorization before saying anything about a charge.
+      const rpcs = rpcList(env), code = facCode(st.errorReason || (st.error ? "facilitator_unavailable" : ""));
+      const o = await authorizationOutcome(rpcs, chk.payer, chk.nonce, fetchImpl);
+      if (o.state === "used" && o.tx && (await confirmTransfer(rpcs, o.tx, chk.payer, req.payTo, req.amount, fetchImpl)) === true) tx = o.tx.toLowerCase();
+      else {
+        await done({ outcome: "settle_failed", spent: j.spent, exhausted: j.exhausted, judged: true });
+        const msg = o.state === "unused" ? `settlement failed (${code}). Base shows this authorization as unused, so you have not been charged; it can be used only until ${iso(chk.vb)}`
+          : o.state === "used" ? `settlement failed (${code}). Base shows this authorization as used or cancelled, but no payment of it to this route was found`
+          : `settlement status unknown (${code}). This authorization can be used only until ${iso(chk.vb)}; if your USDC balance on Base is unchanged after that, you were not charged`;
+        return ask(`${msg}. The result is withheld.`);
+      }
+    }
+    const b = await done({ outcome: "paid", spent: j.spent, exhausted: j.exhausted, judged: true, rec: j.rec, tx });
+    // Only a sale confirmed on Base (a USDC Transfer of the price from the payer to payTo in this tx) counts in /api/stats.
+    const tries = Math.min(20, Number(env.X402_CONFIRM_TRIES) || 10), gap = Number(env.X402_CONFIRM_GAP_MS ?? 3000);
+    const conf = (async () => { for (let i = 0; i < tries; i++) {
+      const ok = await confirmTransfer(rpcList(env), tx, chk.payer, req.payTo, req.amount, fetchImpl);
+      if (ok !== null) return bud(env, "x402confirm", { tx, ok });
+      await sleep(gap); } })();
+    ctx?.waitUntil?.(conf.catch(() => {}));
+    const pres = { success: true, transaction: tx, network: req.network, payer: chk.payer };
+    return json({ ...resultBody(j, b?.left ?? 0), payment: { network: req.network, tx, amount: req.amount, asset: req.asset, explorer: `https://basescan.org/tx/${tx}` } },
+      200, { ...X_CORS, "PAYMENT-RESPONSE": b64json(pres) });
+  } catch {
+    await done({ outcome: "settle_failed", spent: RESERVE, judged: false });
+    return json({ error: `the paid check failed; the result is withheld. This authorization can be used only until ${iso(chk.vb)}` }, 502, X_CORS);
   }
-  let left = 0; try { left = (await book({ paid: true, tx: st.transaction, amount: req.amount })).left; } catch {}
-  const pres = { success: true, transaction: st.transaction, network: st.network || req.network, ...(st.payer ? { payer: st.payer } : {}) };
-  return json({ ...resultBody(j, left), payment: { network: req.network, tx: st.transaction, amount: req.amount, asset: req.asset, explorer: `https://basescan.org/tx/${st.transaction}` } },
-    200, { ...X_CORS, "PAYMENT-RESPONSE": b64json(pres) });
 }
 
 // Remote MCP server (Streamable HTTP, stateless, JSON responses): POST /mcp with JSON-RPC 2.0. One tool, done_check, which runs the same

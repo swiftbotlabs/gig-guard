@@ -54,9 +54,11 @@ export function checkPayload(p, req, now = Math.floor(Date.now() / 1000)) {
   if (a.value !== req.amount) return { ok: false, error: "authorization value is not the price" };
   if (typeof a.nonce !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(a.nonce)) return { ok: false, error: "authorization nonce must be 32 bytes hex" };
   const va = Number(a.validAfter), vb = Number(a.validBefore);
-  if (!/^\d{1,12}$/.test(String(a.validAfter)) || !/^\d{1,12}$/.test(String(a.validBefore)) || va > now || vb <= now + 10 || vb > now + req.maxTimeoutSeconds + 30)
-    return { ok: false, error: `authorization must be valid now and expire within ${req.maxTimeoutSeconds} s` };
-  return { ok: true, nonce: a.nonce.toLowerCase(), payer: a.from };
+  // validBefore must be close to now + maxTimeoutSeconds (as the official client signs it): long enough to judge and then settle,
+  // short enough that a used nonce can be forgotten soon after.
+  if (!/^\d{1,12}$/.test(String(a.validAfter)) || !/^\d{1,12}$/.test(String(a.validBefore)) || va > now || vb < now + req.maxTimeoutSeconds - 15 || vb > now + req.maxTimeoutSeconds + 30)
+    return { ok: false, error: `authorization must be valid now and expire ${req.maxTimeoutSeconds} s from now (validBefore = now + maxTimeoutSeconds)` };
+  return { ok: true, nonce: a.nonce.toLowerCase(), payer: a.from.toLowerCase(), vb };
 }
 
 async function readCappedText(res, max) {
@@ -79,3 +81,59 @@ export async function facilitator(fac, op, paymentPayload, paymentRequirements, 
 }
 export const isTxHash = (h) => typeof h === "string" && /^0x[0-9a-fA-F]{64}$/.test(h);
 export const facilitatorUrl = (env) => { const f = String(env.X402_FACILITATOR || DEFAULT_FACILITATOR).replace(/\/+$/, ""); return /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[\w./-]*)?$/i.test(f) || /^http:\/\/127\.0\.0\.1:\d+$/.test(f) ? f : null; };
+
+/** Facilitator error codes are echoed only when they look like codes (letters, digits, underscore); anything else is "rejected". */
+export const facCode = (x) => (typeof x === "string" && /^[a-z0-9_]{1,64}$/i.test(x) ? x : "rejected");
+
+/** Judging window for a payment that expires at vb (unix s): judging must stop SETTLE_MARGIN s before vb so the settle can start
+ *  in time, and at most maxMs after now. Returns { deadlineMs, ok } where ok is false when less than MIN_JUDGE s are left. */
+export const SETTLE_MARGIN = 20, MIN_JUDGE = 30;
+export function judgeWindow(vb, nowMs = Date.now(), maxMs = 75000) {
+  const deadlineMs = Math.min(vb * 1000 - SETTLE_MARGIN * 1000, nowMs + maxMs);
+  return { deadlineMs, ok: deadlineMs - nowMs >= Math.min(MIN_JUDGE * 1000, maxMs) };
+}
+
+// ---- Base chain reads (public RPC, read only): confirm a settle tx, and find out what happened to an authorization. ----
+export const DEFAULT_BASE_RPC = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"];
+const T_TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const T_AUTH_USED = "0x98de503528ee59b575ef0c0a2576a82497bfc029a5685b209e9ec333479b10a5";
+const SEL_AUTH_STATE = "0xe94a0102";   // authorizationState(address,bytes32)
+const pad32 = (addr) => "0x" + addr.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+export const rpcList = (env) => { const l = String(env.X402_BASE_RPC || "").split(",").map((x) => x.trim()).filter((x) => /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[\w./-]*)?$/i.test(x)); return l.length ? l.slice(0, 3) : DEFAULT_BASE_RPC; };
+/** One JSON-RPC call, first RPC that answers wins. Returns { result } or { error }. */
+export async function rpc(rpcs, method, params, fetchImpl = fetch) {
+  for (const u of rpcs) {
+    try {
+      const res = await fetchImpl(u, { method: "POST", headers: { "content-type": "application/json" }, redirect: "error",
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(8000) });
+      const j = JSON.parse(await readCappedText(res, 262144));
+      if (j && "result" in j && !j.error) return { result: j.result };
+    } catch {}
+  }
+  return { error: "no RPC answered" };
+}
+/** Confirms on Base that tx moved exactly `amount` USDC from `from` to `payTo` (status 1, a Transfer log of the USDC contract).
+ *  Returns true / false (tx exists but does not pay us) / null (not known yet or no RPC). */
+export async function confirmTransfer(rpcs, tx, from, payTo, amount, fetchImpl = fetch) {
+  if (!isTxHash(tx)) return false;
+  const r = await rpc(rpcs, "eth_getTransactionReceipt", [tx], fetchImpl);
+  if (r.error || !r.result) return null;
+  if (r.result.status !== "0x1") return false;
+  const want = BigInt(amount);
+  return (r.result.logs || []).some((l) => String(l.address).toLowerCase() === X402_ASSET.toLowerCase() && Array.isArray(l.topics) && l.topics.length === 3
+    && String(l.topics[0]).toLowerCase() === T_TRANSFER && String(l.topics[1]).toLowerCase() === pad32(from) && String(l.topics[2]).toLowerCase() === pad32(payTo)
+    && (() => { try { return BigInt(l.data) === want; } catch { return false; } })());
+}
+/** What happened to an EIP-3009 authorization on Base: { state: "unused" | "used" | "unknown", tx? }. "used" with a tx means it was
+ *  spent by transferWithAuthorization (AuthorizationUsed log, recent blocks); "used" without a tx can also be a cancellation. */
+export async function authorizationOutcome(rpcs, from, nonce, fetchImpl = fetch) {
+  const st = await rpc(rpcs, "eth_call", [{ to: X402_ASSET, data: SEL_AUTH_STATE + pad32(from).slice(2) + nonce.toLowerCase().slice(2) }, "latest"], fetchImpl);
+  if (st.error || typeof st.result !== "string") return { state: "unknown" };
+  let used; try { used = BigInt(st.result) !== 0n; } catch { return { state: "unknown" }; }
+  if (!used) return { state: "unused" };
+  const bn = await rpc(rpcs, "eth_blockNumber", [], fetchImpl);
+  let from_ = "0x0"; try { from_ = "0x" + (BigInt(bn.result) - 600n > 0n ? BigInt(bn.result) - 600n : 0n).toString(16); } catch {}
+  const lg = await rpc(rpcs, "eth_getLogs", [{ address: X402_ASSET, fromBlock: from_, toBlock: "latest", topics: [T_AUTH_USED, pad32(from), nonce.toLowerCase()] }], fetchImpl);
+  const tx = Array.isArray(lg.result) ? lg.result.find((l) => isTxHash(l.transactionHash))?.transactionHash : null;
+  return { state: "used", tx: tx || null };
+}

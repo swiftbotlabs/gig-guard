@@ -18,7 +18,9 @@ const opt = {
   task: flag("task", "Write a one-line JavaScript expression that is true when the string s has at least 12 characters."),
   result: flag("result", "s.length >= 12"), pay: args.includes("--pay"),
 };
-const die = (m) => { console.error(`x402-buy: ${m}`); process.exit(1); };
+// Server text is untrusted: strip control and bidi characters before it reaches the terminal.
+const clean = (x) => String(x ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, "").slice(0, 2000);
+const die = (m) => { console.error(`x402-buy: ${clean(m)}`); process.exit(1); };
 const b64 = (o) => Buffer.from(JSON.stringify(o), "utf8").toString("base64");
 const unb64 = (s) => JSON.parse(Buffer.from(s, "base64").toString("utf8"));
 if (!/^https:\/\//.test(opt.url) && !/^http:\/\/127\.0\.0\.1:\d+\//.test(opt.url)) die("--url must be https (or http://127.0.0.1 for a local test)");
@@ -33,7 +35,7 @@ if (!h) die("402 without a PAYMENT-REQUIRED header");
 const pr = unb64(h);
 if (pr.x402Version !== 2 || !Array.isArray(pr.accepts)) die("not an x402 v2 payment request");
 console.log("402 payment requirements:");
-console.log(JSON.stringify(pr.accepts, null, 2));
+console.log(clean(JSON.stringify(pr.accepts, null, 2)));
 
 const want = { scheme: "exact", network: opt.network, asset: opt.asset.toLowerCase(), amount: opt.amount, payTo: opt.payTo.toLowerCase() };
 const req = pr.accepts.find((a) => a && a.scheme === "exact" && a.network === want.network);
@@ -64,8 +66,10 @@ console.log(`\nSigned one authorization: ${Number(req.amount) / 1e6} USDC to ${r
 const paid = await post({ "PAYMENT-SIGNATURE": b64(payload) });
 const out = await paid.json().catch(() => ({}));
 const settle = paid.headers.get("payment-response");
-if (paid.status !== 200) die(`HTTP ${paid.status}: ${out.error || JSON.stringify(out).slice(0, 300)}`);
-console.log(`verdict: ${out.verdict}  ${(out.reasons || []).join(" | ")}`);
-if (out.receipt) console.log(`Telegraph receipt: ${out.receipt.receipt_hash} (epoch ${out.receipt.epoch_id})`);
-const tx = settle ? unb64(settle).transaction : out.payment?.tx;
-console.log(`settled on ${out.payment?.network || req.network}: tx ${tx}  https://basescan.org/tx/${tx}`);
+const until = new Date(Number(authorization.validBefore) * 1000).toISOString();
+if (paid.status !== 200) die(`HTTP ${paid.status}: ${out.error || JSON.stringify(out).slice(0, 300)}\nThe authorization you signed can be used until ${until}. If your USDC balance on Base is unchanged after that, you were not charged.`);
+console.log(`verdict: ${clean(out.verdict)}  ${clean((out.reasons || []).join(" | "))}`);
+if (out.receipt) console.log(`Telegraph receipt: ${clean(out.receipt.receipt_hash)} (epoch ${clean(out.receipt.epoch_id)})`);
+let tx = null; try { tx = settle ? unb64(settle).transaction : out.payment?.tx; } catch {}
+if (!/^0x[0-9a-fA-F]{64}$/.test(String(tx))) die(`HTTP 200 but no valid settlement tx in the answer. The authorization can be used until ${until}; check your USDC balance on Base.`);
+console.log(`settled on ${req.network}: tx ${tx}  https://basescan.org/tx/${tx}`);
