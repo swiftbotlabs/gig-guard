@@ -268,7 +268,7 @@ export const DELIVER_LIMIT = Number(process.env.GG_DELIVER_LIMIT || 2000); // ch
 export const JUDGE_BUDGET = Math.min(Number(process.env.GG_JUDGE_BUDGET || 10000), config.maxPerCall);
 
 /** Mission 09 (Personal Agent): may the agent report this task as done? */
-export async function deliverCheck({ task, result, patch, mustInclude = [], name = "deliverable", secondJudge, confirmSubmit, confirmFail } = {}) {
+export async function deliverCheck({ task, result, patch, mustInclude = [], name = "deliverable", secondJudge, confirmSubmit, confirmFail, scoreVotes, unclearToPanel } = {}) {
   if (!task || !String(task).trim() || !result || !String(result).trim()) throw new Error("task and result are both required");
   const input = { name, task_chars: String(task).length, result_chars: String(result).length, patch: patch ? String(patch).slice(0, 200) : undefined };
   const missing = mustInclude.filter((m) => !String(result).includes(m));
@@ -282,8 +282,15 @@ export async function deliverCheck({ task, result, patch, mustInclude = [], name
   // Second opinion (opt-in): when the first judge says "fails" or is unclear but the free check passed, ask other Miners by id and
   // decide by majority of the judges that answered (2 of 2, or 2 of 3). No majority -> HOLD. Never used to overturn a free-check FIX.
   const wantSecond = secondJudge ?? process.env.GG_SECOND_JUDGE === "1";
+  // v9 options (opt-in, 5 Dec; measured offline in eval/deliver/HOLD-RATE.md before any default change):
+  //  scoreVotes: a panel Miner that answers with a score only (no verdict, no rating) votes pass at >= GG_SCORE_PASS (8 of 10) and
+  //    fail at <= GG_SCORE_FAIL (4); in between it still abstains. The first judge's own class is never read from a bare score.
+  //  unclearToPanel: a first judge with no clear verdict goes to the confirm panel (two other Miners must agree) instead of an
+  //    immediate HOLD. A SUBMIT still needs two real pass votes; no majority is still HOLD.
+  const wantScore = scoreVotes ?? process.env.GG_SCORE_VOTES === "1";
+  const wantUnclear = unclearToPanel ?? process.env.GG_UNCLEAR_TO_PANEL === "1";
   if (wantSecond && !patch && !missing.length && ev[0].ok && ["fail", "unclear"].includes(judgeClass(ev[0]))) {
-    const panel = await secondOpinion(task, result, ev[0]);
+    const panel = await secondOpinion(task, result, ev[0], { scoreVotes: wantScore });
     ev.push(...panel.extra);
     ({ verdict, reasons, uncertainty } = panel.decide(reasons, uncertainty));
   }
@@ -294,8 +301,8 @@ export async function deliverCheck({ task, result, patch, mustInclude = [], name
   const wantConfirm = confirmSubmit ?? process.env.GG_CONFIRM_SUBMIT !== "0"; // default ON since 26 Nov; GG_CONFIRM_SUBMIT=0 turns it off
   const firstClass = ev[0].ok ? judgeClass(ev[0]) : "none";
   const alreadyPaneled = ev.some((e) => e.second);
-  if (wantConfirm && !alreadyPaneled && !patch && !missing.length && ev[0].ok && (firstClass === "pass" || (firstClass === "fail" && (confirmFail ?? process.env.GG_CONFIRM_FAIL === "1")))) {
-    const panel = await secondOpinion(task, result, ev[0]);
+  if (wantConfirm && !alreadyPaneled && !patch && !missing.length && ev[0].ok && (firstClass === "pass" || (firstClass === "unclear" && wantUnclear) || (firstClass === "fail" && (confirmFail ?? process.env.GG_CONFIRM_FAIL === "1")))) {
+    const panel = await secondOpinion(task, result, ev[0], { scoreVotes: wantScore });
     ev.push(...panel.extra);
     ({ verdict, reasons, uncertainty } = panel.decide(reasons, uncertainty));
   }
@@ -303,15 +310,24 @@ export async function deliverCheck({ task, result, patch, mustInclude = [], name
 }
 
 /** "pass" | "fail" | "unclear" for one bought judgement, by the same rule as deliverVerdict. */
-export function judgeClass(j) {
+export function judgeClass(j, { scoreVotes = false } = {}) {
   if (!j?.ok) return "none";
+  const r = j.result || {};
+  if (scoreVotes && j.intent === "TASK_EXECUTION_QUALITY_GENERAL" && (r.verdict === null || r.verdict === undefined) && (r.rating === null || r.rating === undefined)
+      && r.score !== null && r.score !== undefined && r.score !== "" && Number.isFinite(Number(r.score))) {
+    const sc = Number(r.score);
+    if (sc >= SCORE_PASS) return "pass";
+    if (sc <= SCORE_FAIL) return "fail";
+    return "unclear";
+  }
   const v = deliverVerdict(j, null, []).verdict;
   return v === "SUBMIT" ? "pass" : v === "FIX" ? "fail" : "unclear";
 }
+export const SCORE_PASS = Number(process.env.GG_SCORE_PASS ?? 8), SCORE_FAIL = Number(process.env.GG_SCORE_FAIL ?? 4);
 export const SECOND_JUDGES = (process.env.GG_SECOND_JUDGES || "302,20260828,7442,76441,71074").split(",").map((x) => x.trim()).filter((x) => /^\d{1,12}$/.test(x));
 
 /** Buys up to two more judgements from OTHER Miners (by id) and returns a majority decision; HOLD when there is no majority. */
-async function secondOpinion(task, result, first) {
+async function secondOpinion(task, result, first, { scoreVotes = false } = {}) {
   // Each judge votes pass / fail; an "unclear" answer (no verdict) is an ABSTAIN, not a vote: it never counts toward a SUBMIT and it
   // does not block one either; we ask the next Miner instead (decided 29 Nov after the live task swap: Miner 20260828 answers with no
   // verdict field, only a score, so every pass + unclear ended in HOLD). A Miner that answers "try again later" gets one retry at the end.
@@ -336,11 +352,11 @@ async function secondOpinion(task, result, first) {
   const count = (c) => real.filter((v) => v === c).length;
   const settled = () => count("pass") >= 2 || count("fail") >= 2 || real.length >= 3;
   const queue = SECOND_JUDGES.filter((id) => !used.has(id));
-  for (const id of queue) { if (settled()) break; used.add(id); const e = await askId(id); if (e) vote(judgeClass(e)); }
+  for (const id of queue) { if (settled()) break; used.add(id); const e = await askId(id); if (e) vote(judgeClass(e, { scoreVotes })); }
   for (const id of later.splice(0)) {
     if (settled()) break;
     await new Promise((r) => setTimeout(r, Number(process.env.GG_RETRY_LATER_MS ?? 3000)));
-    const e = await askId(id); if (e) vote(judgeClass(e));
+    const e = await askId(id); if (e) vote(judgeClass(e, { scoreVotes }));
   }
   const winner = count("pass") >= 2 ? "pass" : count("fail") >= 2 ? "fail" : null;
   const answered = labels.length;

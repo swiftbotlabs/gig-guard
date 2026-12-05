@@ -19,7 +19,8 @@ const srv = http.createServer((req, res) => { let b = ""; req.on("data", (c) => 
   if (v === "down") { res.writeHead(504); return res.end('{"error":"timeout"}'); }
   if (v === "later") { plan[miner] = "satisfies"; res.writeHead(503); return res.end('{"error":"could not route this question now, try again later"}'); }
   res.writeHead(200, { "X-TELEGRAPH-RECEIPT": Buffer.from(JSON.stringify({ receipt_hash: "0x" + miner.padStart(64, "0"), amount_uusdc: 10000, intent, epoch_id: 9 })).toString("base64") });
-  res.end(JSON.stringify({ miner_id: miner, cost_usd: 0.01, result: { verdict: v === "unclear" ? null : v, reason: `miner ${miner} says ${v}` } }));
+  const sc = /^score:(\d+)$/.exec(v || "");   // a Miner that answers with a score only (like 20260828 on the live node)
+  res.end(JSON.stringify({ miner_id: miner, cost_usd: 0.01, result: sc ? { verdict: null, score: Number(sc[1]) } : { verdict: v === "unclear" ? null : v, reason: `miner ${miner} says ${v}` } }));
 }); });
 await new Promise((r) => srv.listen(0, "127.0.0.1", r));
 Object.assign(process.env, { TELEGRAPH_NODE: `http://127.0.0.1:${srv.address().port}`, TELEGRAPH_PAYER_KEY: "0x" + "11".repeat(32),
@@ -106,4 +107,32 @@ test("a Miner that answers 'try again later' is asked once more at the end", asy
   process.env.GG_RETRY_LATER_MS = "10";
   const d = await run({ 302: "satisfies", 20260828: "unclear", 7442: "later", 76441: "down" }, { secondJudge: false, confirmSubmit: true });
   assert.equal(d.verdict, "SUBMIT"); assert.deepEqual(asked, ["302", "20260828", "7442", "76441", "7442"]);
+});
+
+test("v9 scoreVotes: a score-only panel answer votes (>= 8 pass, <= 4 fail, 5 abstains); off by default; the first judge's bare score never counts", async () => {
+  let d = await run({ 302: "satisfies", 20260828: "score:10" }, { secondJudge: false, confirmSubmit: true });
+  assert.equal(d.verdict, "HOLD");                                                   // default: score-only abstains, the rest are not listed in plan -> HOLD
+  d = await run({ 302: "satisfies", 20260828: "score:10" }, { secondJudge: false, confirmSubmit: true, scoreVotes: true });
+  assert.equal(d.verdict, "SUBMIT"); assert.deepEqual(asked, ["302", "20260828"]);
+  d = await run({ 302: "satisfies", 20260828: "score:2", 7442: "fails" }, { secondJudge: false, confirmSubmit: true, scoreVotes: true });
+  assert.equal(d.verdict, "FIX");
+  d = await run({ 302: "satisfies", 20260828: "score:5", 7442: "satisfies" }, { secondJudge: false, confirmSubmit: true, scoreVotes: true });
+  assert.equal(d.verdict, "SUBMIT"); assert.deepEqual(asked, ["302", "20260828", "7442"]);
+  assert.match(d.reasons.join(" "), /pass, unclear \(abstain\), pass/);
+  d = await run({ 302: "score:10" }, { secondJudge: false, confirmSubmit: true, scoreVotes: true });   // first judge score-only: unclear -> HOLD, nothing more bought
+  assert.equal(d.verdict, "HOLD"); assert.deepEqual(asked, ["302"]);
+});
+test("v9 unclearToPanel: an unclear first judge goes to the panel; SUBMIT needs two real passes, FIX on two fails, else HOLD", async () => {
+  let d = await run({ 302: "unclear", 20260828: "satisfies", 7442: "satisfies" }, { secondJudge: false, confirmSubmit: true });
+  assert.equal(d.verdict, "HOLD"); assert.deepEqual(asked, ["302"]);              // off by default
+  d = await run({ 302: "unclear", 20260828: "satisfies", 7442: "satisfies" }, { secondJudge: false, confirmSubmit: true, unclearToPanel: true });
+  assert.equal(d.verdict, "SUBMIT"); assert.deepEqual(asked, ["302", "20260828", "7442"]);
+  d = await run({ 302: "unclear", 20260828: "fails", 7442: "fails" }, { secondJudge: false, confirmSubmit: true, unclearToPanel: true });
+  assert.equal(d.verdict, "FIX");
+  d = await run({ 302: "unclear", 20260828: "satisfies", 7442: "fails", 76441: "unclear" }, { secondJudge: false, confirmSubmit: true, unclearToPanel: true });
+  assert.equal(d.verdict, "HOLD");
+  d = await run({ 302: "unclear", 20260828: "satisfies", 7442: "down", 76441: "down" }, { secondJudge: false, confirmSubmit: true, unclearToPanel: true });
+  assert.equal(d.verdict, "HOLD");                                                   // one real pass is never enough
+  d = await run({ 302: "unclear", 20260828: "satisfies" }, { secondJudge: false, confirmSubmit: true, unclearToPanel: true, mustInclude: ["3,Cy"] });
+  assert.equal(d.verdict, "FIX"); assert.deepEqual(asked, ["302"]);                // a missing required item is never sent to the panel
 });
