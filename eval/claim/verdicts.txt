@@ -1,0 +1,7 @@
+pub-1 | Scenario 1: paid in full (public Base USDC transfer) | PAID | none | 1 receipts | $0.010
+pub-2 | Scenario 2: paid in full (public Polygon USDC transfer) | PAID | none | 1 receipts | $0.010
+pub-3 | Scenario 3: partial (same Base tx, $160 agreed) | CLAIM | awaiting user approval | 1 receipts | $0.010
+pub-4 | Scenario 4: payer cites a tx that paid someone else | CLAIM | awaiting user approval | 1 receipts | $0.010
+pub-5 | Scenario 5: balance only, wallet shared | PENDING | none | 1 receipts | $0.010
+pub-6 | Scenario 6: not due yet | PENDING | none | 1 receipts | $0.010
+pub-7 | Scenario 7: overdue, dedicated wallet short of the amount | CLAIM | awaiting user approval | 2 receipts | $0.020

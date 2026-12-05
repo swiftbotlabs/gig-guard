@@ -1,0 +1,105 @@
+{
+  "total": 8,
+  "settled": 8,
+  "pending": 0,
+  "mismatch": 0,
+  "other": 0,
+  "receipts": [
+    {
+      "intent": "ONCHAIN_TX_LOOKUP_GENERAL",
+      "receipt_hash": "0x388ca5ed19329447baf96213cfb4600cbb3b6e9c946ed094ea5293484eed1064",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "5111",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 8
+    },
+    {
+      "intent": "ONCHAIN_TX_LOOKUP_GENERAL",
+      "receipt_hash": "0xbcfae10a417ed8511136775f26116e6137db4e36697484bf87295c10c35b136c",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "5111",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 7
+    },
+    {
+      "intent": "ONCHAIN_TX_LOOKUP_GENERAL",
+      "receipt_hash": "0xa0d0fc6169a6d7e149fb34725a5b369ed06eb5c5c8ee902f73826e597e0ee265",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "5111",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 8
+    },
+    {
+      "intent": "ONCHAIN_TX_LOOKUP_GENERAL",
+      "receipt_hash": "0x485bd17d9d4987789181fc5e81cbe206ded41d07f0f983688c6a33977d761e7f",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "5111",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 8
+    },
+    {
+      "intent": "WALLET_BALANCE_CHECK_GENERAL",
+      "receipt_hash": "0xdb6ce27c8ccf626fc29786d97c72132538be4d3e8bbdefbebec66e9b08a135e4",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "6255",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 7
+    },
+    {
+      "intent": "WALLET_BALANCE_CHECK_GENERAL",
+      "receipt_hash": "0x00b987baf44cab167d02120432857c2fd222d155d28bd98f94b5661b85e7d9ec",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "6255",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 8
+    },
+    {
+      "intent": "WALLET_BALANCE_CHECK_GENERAL",
+      "receipt_hash": "0xb13177072c7bc230709a31f8662b5feb31d9aabff26166e3b4b95827b2c7cdb5",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "6255",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 8
+    },
+    {
+      "intent": "CONTRACT_OBLIGATION_AUDIT_GENERAL",
+      "receipt_hash": "0x49bb65c1d7657936c2ca6281181bf5bd454be879bc9bf276859eddafc87c40e0",
+      "epoch_id": 117,
+      "status": "SETTLED",
+      "mismatch": [],
+      "miner_id": "6204",
+      "usdc": 10000,
+      "deliveries_root": "0xa44ede94eb350f4eb9e28dacb60014c1a107d6f8f26ebd8083a8014e9900275c",
+      "block_data_root": "0x1652fdf24d5733af63260412bd1b979838b5df83a9211100d2b77676cd17a548",
+      "proof_len": 8
+    }
+  ]
+}

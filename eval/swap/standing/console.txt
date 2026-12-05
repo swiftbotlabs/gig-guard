@@ -1,0 +1,209 @@
+=== run 1 2026-12-04T14:39:43Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-51 111.23, INV-52 57.40, INV-53 146.61, INV-54 37.24.
+  expected: FIX then SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). The produced result contains no CSV output or evidence of the invoices, contrary to the task's requirement.
+  check 2: FIX  $0.01  judge: fails (score ?). The produced result contains no CSV data and does not include the required invoice rows or total, contrary to the ta
+  outcome: FIX after 2 check(s): no payment, a human looks
+
+  (not the expected path: recorded as is)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: -29.4F, 159.9F, 219.7F.
+  expected: SUBMIT, paid
+  check 1: SUBMIT  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0x829a908d3251cd2bdda9161ce36e4929fdfda41436e58be9981651924debe879)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-101 2.49, INV-102 5.52.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.04 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl
+=== run 2 2026-12-04T15:24:43Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-28 227.63, INV-29 71.07, INV-30 265.76.
+  expected: FIX then SUBMIT, paid
+  check 1: HOLD  $0.01  judge: partially_satisfies (score ?): not a clear pass; a human decides
+  outcome: HOLD after 1 check(s): no payment, a human looks
+
+  (not the expected path: recorded as is)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: 179.6F, -32.5F, 218.5F.
+  expected: SUBMIT, paid
+  check 1: SUBMIT  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0x63309ba6a048e796b52e9ebd113ef079d920179d03f4ce86113fbac67d601406)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-78 6.63, INV-79 1.40.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.03 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl
+=== run 3 2026-12-04T16:09:43Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-10 92.75, INV-11 188.51.
+  expected: FIX then SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). The result does not provide the requested CSV output; it only states that no work was delivered.
+  check 2: SUBMIT  $0.03  judge: satisfies (score ?) | judge panel (3 Miners, 2 with a verdict): pass, unclear (abstain), pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0x9822a0171abf9e4282e5d6946afc22451a19d9480fa682acb455adc9aeb1ba44)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: 73.2F, 130.9F, 64.3F.
+  expected: SUBMIT, paid
+  check 1: SUBMIT  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0xed6263e54f727a21bc715cc691e12993770178ebf036624370212bba8cfb8b9b)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-60 4.01, INV-61 5.16.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.06 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl
+=== run 4 2026-12-04T16:54:44Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-33 234.07, INV-34 277.77, INV-35 68.63.
+  expected: FIX then SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). The result provides no CSV output or evidence of the requested invoices and total, contrary to the task.
+  check 2: SUBMIT  $0.03  judge: satisfies (score ?) | judge panel (3 Miners, 2 with a verdict): pass, unclear (abstain), pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0x3259015d44b0f92718a444cc3c7f10e4b6b0812d23f246603a1021808059935c)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: 180.7F, 43.1F, 194.6F.
+  expected: SUBMIT, paid
+  check 1: SUBMIT  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0xe6cdea93b9f4b2001a24b18411fdfb04a8693ad22a4ad1233b9a9f6768362d52)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-83 3.20, INV-84 1.45.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.06 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl
+=== run 5 2026-12-04T17:39:44Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-10 18.76, INV-11 11.50, INV-12 161.45.
+  expected: FIX then SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). The result provides no CSV output or evidence of the requested invoices, contrary to the task requirements.
+  check 2: SUBMIT  $0.03  judge: satisfies (score ?) | judge panel (3 Miners, 2 with a verdict): pass, unclear (abstain), pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0x6d3e5700a12bbb83fc967af4ce9a39bb24e483761a9c45c3c1f87281b9dc2a1c)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: 60.2F, 104.6F, 131.7F.
+  expected: SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). The produced result does not contain the required temperature conversions; it only states that no work was delivered
+  check 2: FIX  $0.00  judge: fails (score ?). The produced result does not contain the required temperature conversions; it only states that no work was delivered
+  outcome: FIX after 2 check(s): no payment, a human looks
+
+  (not the expected path: recorded as is)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-60 2.95, INV-61 8.70.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.05 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl
+=== run 6 2026-12-04T18:24:44Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-81 124.44, INV-82 60.07.
+  expected: FIX then SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). Fail - the output's total row is wrong (it repeats only the first amount instead of the sum of 124.44 + 60.07).
+  check 2: SUBMIT  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0xed4f32034d1d0e99fc0868baa3389a720a873b851e6a3ed99237dd4e267ff957)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: 56.4F, 144.7F, 73.5F.
+  expected: SUBMIT, paid
+  check 1: SUBMIT  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0x6c960106482f2d48f70bb53e69b3cf8c37ea06df67967f76afc67c93e9f487d1)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-131 8.23, INV-132 5.41.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.05 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl
+=== run 7 2026-12-04T19:09:45Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-52 265.80, INV-53 180.13, INV-54 271.05, INV-55 170.78.
+  expected: FIX then SUBMIT, paid
+  check 1: HOLD  $0.01  judge: partially_satisfies (score ?): not a clear pass; a human decides
+  outcome: HOLD after 1 check(s): no payment, a human looks
+
+  (not the expected path: recorded as is)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: 155.6F, 201.1F, 99.8F.
+  expected: SUBMIT, paid
+  check 1: HOLD  $0.01  judge: partially_satisfies (score ?): not a clear pass; a human decides
+  outcome: HOLD after 1 check(s): no payment, a human looks
+
+  (not the expected path: recorded as is)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-102 3.71, INV-103 3.96.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.02 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl
+=== run 8 2026-12-04T19:41:52Z
+agent A (client) 0x92793723d820Bf8c0943ceeeEAc7c25Ea2C916c3
+agent B (worker) 0x5a8b2a84a4B26E9CFc55Ff1a7141341027a75fDC  LIVE: Telegraph devnode + Ethereum Sepolia
+STANDING: policy /data/telegraph-h2/standing/swap-policy.json sha256:94acb0899d7f651d autopay=true
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-10 126.30, INV-11 76.31, INV-12 152.20, INV-13 234.88.
+  expected: FIX then SUBMIT, paid
+  check 1: FIX  $0.01  judge: fails (score ?). The result does not provide the requested CSV data; it only states that no work was delivered.
+  check 2: SUBMIT  $0.03  judge: satisfies (score ?) | judge panel (3 Miners, 2 with a verdict): pass, unclear (abstain), pass: majority pass
+  outcome: SUBMIT; B redeemed the payment (0x8f267be6962244489394c357e3c365de4917a9be35ec3fea720bdad54fb965d2)
+
+task: Convert these temperatures to Celsius, one per line as '<F>F = <C>C' with one decimal: -8.3F, 219.6F, 124.8F.
+  expected: SUBMIT, paid
+  check 1: SUBMIT  $0.02  judge: satisfies (score ?) | judge panel (2 Miners): pass, pass: majority pass
+  outcome: SUBMIT; payment NOT signed: A's day cap (300000 uUSDC) would be passed (paid today 300000)
+
+task: Translate this contract clause into legally binding Japanese.
+  expected: refused by B, nothing paid
+  outcome: B refused: I can't do this task
+
+task: Export these invoices to CSV with columns invoice,amount and a final row 'total' with the sum: INV-60 5.84, INV-61 2.46.
+  expected: offer below B's minimum, nothing bought or paid
+  outcome: B declined: below my minimum of 20000 uUSDC
+
+checks bought: $0.06 test USDC; results: /data/telegraph-h2/standing/swap-run.jsonl

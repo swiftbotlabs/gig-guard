@@ -1,0 +1,35 @@
+[14:58:28] pub-1: claim gate, buying intelligence from Telegraph...
+[14:58:49] pub-1: PAID  ($0.01, 1 receipt, 21.4 s)
+           - receipt of tx 0x0f1815db… shows 79.745757 USDC to our wallet
+[14:58:49] pub-2: claim gate, buying intelligence from Telegraph...
+[14:59:06] pub-2: PAID  ($0.01, 1 receipt, 17.0 s)
+           - receipt of tx 0xf6f9f861… shows 300 USDC to our wallet
+[14:59:06] pub-3: claim gate, buying intelligence from Telegraph...
+[14:59:22] pub-3: CLAIM  ($0.01, 1 receipt, 16.1 s)  next: awaiting user approval
+           - tx 0xf939fa05… paid 79.53 USDC of the $160 owed: $80.47 still due
+[14:59:22] pub-4: claim gate, buying intelligence from Telegraph...
+[14:59:36] pub-4: CLAIM  ($0.01, 1 receipt, 13.5 s)  next: awaiting user approval
+           - claimed tx 0x0f1815db… succeeded but moved no USDC to 0x4c2c…00b8
+[14:59:36] pub-5: claim gate, buying intelligence from Telegraph...
+[14:59:50] pub-5: PENDING  ($0.01, 1 receipt, 14.3 s)
+           - chain read agrees (79.745757)
+           - wallet holds 79.745757 USDC, but it is a shared wallet: its balance can't show whether this $50 arrived. Give the payer's tx hash
+[14:59:50] pub-6: claim gate, buying intelligence from Telegraph...
+[15:00:03] pub-6: PENDING  ($0.01, 1 receipt, 12.7 s)
+           - chain read agrees (300)
+           - wallet holds 300 USDC on polygon as of 2026-12-04T14:59:58.225Z: payment of $100000 not received
+           - not due until 2026-12-31: no claim before then
+[15:00:03] pub-7: claim gate, buying intelligence from Telegraph...
+[15:00:37] pub-7: CLAIM  ($0.02, 2 receipts, 34.1 s)  next: awaiting user approval
+           - chain read agrees (300)
+           - wallet holds 300 USDC on polygon as of 2026-12-04T15:00:12.185Z: payment of $100000 not received
+           - terms: Status: Unclear Reason: The clause obligates payment by 30 November 2026, but there is no information provided about whether the payment was ac
+eval/claim/m15-real.public.jsonl
+{"total":8,"settled":0,"pending":8,"mismatch":0,"other":0}
+pub-1 | Scenario 1: paid in full (public Base USDC transfer) | PAID | none | 1 receipts | $0.010
+pub-2 | Scenario 2: paid in full (public Polygon USDC transfer) | PAID | none | 1 receipts | $0.010
+pub-3 | Scenario 3: partial (same Base tx, $160 agreed) | CLAIM | awaiting user approval | 1 receipts | $0.010
+pub-4 | Scenario 4: payer cites a tx that paid someone else | CLAIM | awaiting user approval | 1 receipts | $0.010
+pub-5 | Scenario 5: balance only, wallet shared | PENDING | none | 1 receipts | $0.010
+pub-6 | Scenario 6: not due yet | PENDING | none | 1 receipts | $0.010
+pub-7 | Scenario 7: overdue, dedicated wallet short of the amount | CLAIM | awaiting user approval | 2 receipts | $0.020
