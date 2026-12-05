@@ -397,3 +397,21 @@ test("X402_PAY_TO unset or invalid -> 503 and nothing else changes; GET -> 405",
   }
   assert.equal((await worker.fetch(new Request("https://donecheck.example/x402/check"), makeEnv(), {}, fetchImpl)).status, 405);
 });
+
+test("outbound calls use redirect 'manual' (Workers reject 'error' without a compat flag) and refuse any 3xx", async () => {
+  const x = await import("../hosted/x402.mjs");
+  // Workers-like fetch: throws on redirect "error", like the live runtime did on 5 Dec (every buy -> facilitator_unavailable).
+  const seen = [];
+  const workersFetch = (body, status = 200) => async (url, init) => {
+    seen.push(init.redirect);
+    if (init.redirect === "error") throw new TypeError('Invalid redirect value. Use "follow" or "manual".');
+    return new Response(body, { status, headers: status >= 300 && status < 400 ? { location: "https://elsewhere.example/" } : { "content-type": "application/json" } });
+  };
+  const ok = await x.facilitator("https://fac.example", "verify", {}, {}, workersFetch('{"isValid":true,"payer":"0xabc"}'));
+  assert.equal(ok.isValid, true); assert.equal(ok.http, 200);
+  const red = await x.facilitator("https://fac.example", "verify", {}, {}, workersFetch('{"isValid":true}', 302));
+  assert.ok(red.error && red.isValid === undefined, "a redirect must never be read as an answer");
+  const r = await x.rpcAt("https://rpc.example", "eth_blockNumber", [], workersFetch('{"jsonrpc":"2.0","id":1,"result":"0x2105"}'));
+  assert.equal(r.result, "0x2105");
+  assert.ok(seen.length >= 3 && seen.every((v) => v === "manual"));
+});

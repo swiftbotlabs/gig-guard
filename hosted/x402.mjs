@@ -68,11 +68,17 @@ async function readCappedText(res, max) {
   const all = new Uint8Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.byteLength; }
   return new TextDecoder().decode(all);
 }
+/** Outbound POST that never follows a redirect. Cloudflare Workers refuse the "error" redirect mode unless a compatibility flag is
+ *  set (it threw on every live buy on 5 Dec), so we ask for "manual" and treat any 3xx, or an opaque redirect, as a failure. */
+export async function postNoRedirect(fetchImpl, url, body, ms) {
+  const res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json" }, redirect: "manual", body, signal: AbortSignal.timeout(ms) });
+  if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) throw new Error(`redirect (HTTP ${res.status}) refused`);
+  return res;
+}
 /** POST {fac}/{verify|settle}. Returns the parsed JSON (also for non-2xx answers that carry JSON), or { error }. Never throws. */
 export async function facilitator(fac, op, paymentPayload, paymentRequirements, fetchImpl = fetch, ms = 20000) {
   try {
-    const res = await fetchImpl(`${fac}/${op}`, { method: "POST", headers: { "content-type": "application/json" }, redirect: "error",
-      body: JSON.stringify({ x402Version: 2, paymentPayload, paymentRequirements }), signal: AbortSignal.timeout(ms) });
+    const res = await postNoRedirect(fetchImpl, `${fac}/${op}`, JSON.stringify({ x402Version: 2, paymentPayload, paymentRequirements }), ms);
     const t = await readCappedText(res, MAX_FAC_RESPONSE);
     let j; try { j = JSON.parse(t); } catch { return { error: `facilitator ${op}: HTTP ${res.status}, not JSON` }; }
     if (!j || typeof j !== "object") return { error: `facilitator ${op}: HTTP ${res.status}` };
@@ -106,8 +112,7 @@ export const rpcList = (env) => { const l = String(env.X402_BASE_RPC || "").spli
 const chainOk = new Map();   // rpc url -> true once it answered eth_chainId 0x2105 (checked once per isolate)
 async function call1(u, method, params, fetchImpl) {
   try {
-    const res = await fetchImpl(u, { method: "POST", headers: { "content-type": "application/json" }, redirect: "error",
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(8000) });
+    const res = await postNoRedirect(fetchImpl, u, JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), 8000);
     const j = JSON.parse(await readCappedText(res, 262144));
     if (j && "result" in j && !j.error) return { result: j.result };
   } catch {}
