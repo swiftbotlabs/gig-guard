@@ -9,6 +9,10 @@ workers_dev = true
 TELEGRAPH_NODE = "https://devnode.telegraphprotocol.com"
 DAY_CAP_UUSDC = "200000"   # $0.20 of test USDC per UTC day, all visitors together
 IP_MAX = "5"               # checks per connection (IPv4, or IPv6 /64) per UTC day
+# Paid route POST /x402/check ($0.01 USDC on Base mainnet, x402 v2 "exact"). Off until X402_PAY_TO is set to the seller's
+# EVM address (the route answers 503 while it is unset). Set it in the dashboard or: wrangler secret put X402_PAY_TO
+# X402_PAY_TO = "0xYOUR_PAYOUT_ADDRESS"
+# X402_FACILITATOR = "https://facilitator.payai.network"   # default; override only with another x402 v2 facilitator
 
 [[durable_objects.bindings]]
 name = "BUDGET"

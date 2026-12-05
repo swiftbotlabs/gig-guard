@@ -1,4 +1,6 @@
-# Mainnet readiness: where Gig Guard stands (last checked 2026-11-29 08:50 UTC)
+# Mainnet readiness: where Gig Guard stands (node last checked 2026-11-29 08:50 UTC; paid route added 2026-12-05)
+
+**Short version.** The done-check is **sold on Base mainnet**: `POST /x402/check` on the hosted worker takes $0.01 USDC over x402 v2 (`exact`, `eip155:8453`), settled through a public facilitator. The Telegraph Miners behind each check are **still paid on testnet**, because Telegraph's node offers testnet payment routes only. Buying from Telegraph on mainnet is still blocked; selling our check on mainnet is not.
 
 ## Checklist (dated)
 | Item | Status | Checked | Evidence |
@@ -8,12 +10,13 @@
 | Payee pinned per network (no blind signing) | Yes, `src/escrowmsg.mjs` pins the Diamond + network; mainnet values to be taken from the node's own challenge | 2026-11-23 | step 3 below |
 | Spend caps that also hold on mainnet | Yes: $0.03 per call, $1.00 per day, failed-but-charged requests counted (issue #228), stop on an exhausted escrow | 2026-11-24 | tests in `test/` |
 | Dedicated low-balance mainnet key | Not created (nothing to pay yet) | 2026-11-29 | step 4 below |
-| A paid mainnet check | Not possible until the route exists | 2026-11-29 | the 402 above |
+| Our check sold on mainnet | **Built**: `POST /x402/check`, $0.01 USDC on Base (`eip155:8453`), x402 v2 `exact`, verified and settled by facilitator.payai.network; settles only after a judged verdict; nonce replay refused; off (503) until the operator sets `X402_PAY_TO` | 2026-12-05 | `hosted/x402.mjs`, `test/x402.test.mjs`; sales on `/ledger` ("x402 sale", Basescan link) and `/api/stats` (`x402`) |
+| A Telegraph Miner paid on mainnet | Not possible until the node offers a mainnet route | 2026-11-29 | the 402 above |
 
 
 Tracking issue: [#1 Mainnet: blocked on a Telegraph mainnet payment route](https://github.com/swiftbotlabs/gig-guard/issues/1).
 
-Gig Guard runs on Telegraph **testnet only**. Nothing has been spent on mainnet. This page lists what blocks mainnet, what we control and what we don't, and the exact change once the blocker is gone.
+Gig Guard buys from Telegraph on **testnet only**: no Miner has been paid on mainnet. The hosted check is sold on Base mainnet (section below); a sale moves the buyer's USDC to the seller, while the Miner behind it is paid in test USDC. This page lists what blocks mainnet, what we control and what we don't, and the exact change once the blocker is gone.
 
 ## The blocker: no mainnet payment route on the node we use
 - An unpaid request to `https://devnode.telegraphprotocol.com/engine/v1/ask` on 2026-11-23 22:26 UTC returned 402 with three payment options, all on testnets ([`node-402-2026-11-23.json`](node-402-2026-11-23.json)):
@@ -60,6 +63,13 @@ The gates, policy, ledger and receipt check do not change. The deliver gate's me
    ```
    Expect FIX. Then check its receipt with `node src/cli.mjs verify`. Only after that, run the 40-case set (`eval/deliver/run.mjs`) and compare with the testnet numbers.
 7. **Hosted check.** Use a separate payer and its own deposit, set its own `DAY_CAP_UUSDC`, then redeploy `hosted/`.
+
+## Sold on mainnet: the paid route (x402 on Base)
+- `POST https://donecheck.swiftbotlab.workers.dev/x402/check`: same body and result as `/api/check`. Unpaid: `402` with a `PAYMENT-REQUIRED` header (x402 v2: `exact`, `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, amount `10000`, `maxTimeoutSeconds` 120).
+- Paid (`PAYMENT-SIGNATURE`): the echoed `accepted` must equal the requirements exactly, then facilitator `/verify`, then the check, then `/settle` **only if a Miner judged it**. No verdict or the daily cap spent: nothing settled, the buyer is not charged. `200` carries `PAYMENT-RESPONSE` (the Base tx) and `payment: {network, tx, amount}`.
+- The seller key never touches the worker: the buyer signs an EIP-3009 authorization and the facilitator submits it. The worker only knows the payout address (`X402_PAY_TO`).
+- Buy one: [`examples/x402-buy.mjs`](../examples/x402-buy.mjs) (dry by default; `--pay` signs only an authorization that matches the `--pay-to`, amount, asset and network you give it).
+- Checked against the live facilitator on 2026-12-05 without spending: a correctly signed payment from an empty throwaway key got `invalid_exact_evm_insufficient_balance`, and a forged signature got `invalid_exact_evm_signature`, so the payload shape and signature are what the facilitator expects.
 
 ## Already on mainnet data
 The claim gate's free cross-check reads real balances from public mainnet RPCs on six chains.

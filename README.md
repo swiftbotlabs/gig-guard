@@ -117,7 +117,27 @@ https://donecheck.swiftbotlab.workers.dev: paste a task and an agent's result, g
 - signed requests that fail count as spent (issue #228);
 - when the escrow deposit is used up, the check answers HOLD and stops for the day.
 
-Code: [`hosted/`](hosted/), a Cloudflare Worker with one Durable Object for the budget. It uses the same `deliverVerdict` as the CLI. Neither the Worker nor the CLI ever signs the node's payment text as given: the escrow message must match the known template exactly (one amount, the Telegraph Diamond as payee, Ethereum Sepolia) and is rebuilt locally (`src/escrowmsg.mjs`). Spend is booked from what was signed, never from the node's receipt. Tests: `test/hosted.test.mjs` (9, against a fake node), reviewed by an independent security pass.
+Code: [`hosted/`](hosted/), a Cloudflare Worker with one Durable Object for the budget. It uses the same `deliverVerdict` as the CLI. Neither the Worker nor the CLI ever signs the node's payment text as given: the escrow message must match the known template exactly (one amount, the Telegraph Diamond as payee, Ethereum Sepolia) and is rebuilt locally (`src/escrowmsg.mjs`). Spend is booked from what was signed, never from the node's receipt. Tests: `test/hosted.test.mjs` (against a fake node), reviewed by an independent security pass.
+
+## Paid route (Base mainnet, x402)
+
+The same done-check is sold for **$0.01 USDC on Base mainnet** at `POST https://donecheck.swiftbotlab.workers.dev/x402/check`, over standard x402 v2 (scheme `exact`, network `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, amount `10000`). Same request body and same JSON result as `/api/check`, plus a `payment` field `{network, tx, amount}` and a `PAYMENT-RESPONSE` header with the settlement tx.
+
+- An unpaid request gets `402` with a `PAYMENT-REQUIRED` header (base64 JSON) and the same requirements in the body.
+- The buyer signs one EIP-3009 authorization and resends with `PAYMENT-SIGNATURE`. It is gasless for the buyer: the payment is verified and settled through a public facilitator ([facilitator.payai.network](https://facilitator.payai.network), keyless).
+- The worker checks that the echoed `accepted` equals its requirements exactly before it asks the facilitator, verifies, runs the check, and **settles only when the check produced a judged verdict**. If no Miner answers or the day's budget is spent, nothing is settled and the buyer is not charged. Each payment nonce buys one check (replays get 409).
+- Paid checks skip the 5-per-connection free limit but share the daily testnet cap. They appear on [/ledger](https://donecheck.swiftbotlab.workers.dev/ledger) as "x402 sale" with the Basescan link (no buyer address), and in `/api/stats` under `x402`, counted apart from free checks.
+- **The Miners behind it are still paid on Telegraph testnet**: Telegraph's node offers testnet payment routes only (see [`docs/MAINNET.md`](docs/MAINNET.md)). What is on mainnet is the sale of the check, not the Miner payment.
+
+Buy one with [`examples/x402-buy.mjs`](examples/x402-buy.mjs) (viem; the key is read from `BUYER_KEY` and never printed):
+
+```bash
+node examples/x402-buy.mjs                                   # dry: prints the 402 requirements, signs nothing
+BUYER_KEY=0x... node examples/x402-buy.mjs --pay-to <seller address from the 402> \
+  --task "..." --result "..." --pay                          # signs only if payTo, amount, asset and network match
+```
+
+Code: [`hosted/x402.mjs`](hosted/x402.mjs) (hand-written x402 v2 headers and the two facilitator calls) and `x402check` in [`hosted/worker.mjs`](hosted/worker.mjs). Tests: `test/x402.test.mjs` (7, against a fake facilitator and a fake node; real EIP-712 signatures). Operators: the route stays off (503) until `X402_PAY_TO` is set; `X402_FACILITATOR` overrides the facilitator.
 
 ## Drop-in integrations (no wallet, hosted check)
 
@@ -177,7 +197,7 @@ Every case below is a test against a fake Telegraph node that speaks the real 40
 
 ## Mainnet: what would change
 
-Nothing has been spent on mainnet. The dated blocker and the change list are in [`docs/MAINNET.md`](docs/MAINNET.md) (node re-checked 2026-11-23: still testnet routes only). In short:
+The done-check itself is sold on Base mainnet (see "Paid route" above). The Miners behind it are still paid on Telegraph testnet, because the node offers testnet payment routes only. The dated blocker and the change list are in [`docs/MAINNET.md`](docs/MAINNET.md) (node re-checked 2026-11-23: still testnet routes only). In short:
 
 - **A mainnet payment route.** The node we use (`devnode.telegraphprotocol.com`) offers only testnet routes: its 402 challenge on 2026-11-20 listed x402 `exact` on Base Sepolia and Solana devnet, and escrow on Ethereum Sepolia ([`docs/node-402-2026-11-20.json`](docs/node-402-2026-11-20.json)). Mainnet waits on a mainnet route from Telegraph.
 - **Code, once it exists:** set `TELEGRAPH_NODE` and `TELEGRAPH_NETWORK`, add the mainnet USDC address to `config.assets` and its explorer to `config.explorers`, and let the escrow rail read its network from config instead of the fixed `eip155:11155111` in `src/telegraph.mjs`. Gates, policy, ledger and the receipt check stay as they are.
@@ -209,11 +229,11 @@ Written up as found, with the workaround in the code:
 
 ## Tests
 
-`npm test` runs 78 tests (25 policy, 9 second-judge, 12 escrow rail, 14 hosted done-check, 3 two-agent swap, 3 integrations, 3 report, 4 review parser, 3 contract-fitting, 2 reward) against a fake Telegraph node that speaks the real 402 challenge, signed retry and receipt headers, plus a fake RPC and fake epoch blocks. Covered: each verdict of each gate, supplier fallback, empty and stale answers, a miner contradicted by the chain, consent given/declined/absent, reuse without a second charge, local-rule corroboration, receipt SETTLED/PENDING/MISMATCH, an exhausted escrow balance that stops a run without logging false HOLDs, a signed request that fails but may still be billed (issue #228: logged, counted by the cap and in the decision's cost), bad input refused before payment, and that public output never leaks sponsor names, wallets, links or claim text.
+`npm test` runs 93 tests (among them policy, second judge, escrow rail, two-agent swap, integrations, report, review parser, contract-fitting, reward, watch, 16 hosted done-check and 7 paid x402 route) against a fake Telegraph node that speaks the real 402 challenge, signed retry and receipt headers, plus a fake RPC and fake epoch blocks. Covered: each verdict of each gate, supplier fallback, empty and stale answers, a miner contradicted by the chain, consent given/declined/absent, reuse without a second charge, local-rule corroboration, receipt SETTLED/PENDING/MISMATCH, an exhausted escrow balance that stops a run without logging false HOLDs, a signed request that fails but may still be billed (issue #228: logged, counted by the cap and in the decision's cost), bad input refused before payment, and that public output never leaks sponsor names, wallets, links or claim text.
 
 ## Known limitations
 
-- **Testnet only.** The node offers testnet payment routes only. The dated blocker and the exact switch steps are in [`docs/MAINNET.md`](docs/MAINNET.md) and [issue #1](https://github.com/swiftbotlabs/gig-guard/issues/1).
+- **Miners paid on testnet only.** The done-check is sold on Base mainnet (x402, $0.01), but the node offers testnet payment routes only, so the Miners are paid in test USDC. The dated blocker and the exact switch steps are in [`docs/MAINNET.md`](docs/MAINNET.md) and [issue #1](https://github.com/swiftbotlabs/gig-guard/issues/1).
 - **No outside users yet.** Every run so far is our own agent's.
 - **A planted bug shipped in the first run, now fixed.**
   - What happened: in the 20 Nov planted-bug run, `B07_MissingAccessControl.sol` shipped on the code review alone after the security review failed (HTTP 500). That review pointed this out.

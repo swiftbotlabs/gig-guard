@@ -11,6 +11,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { deliverVerdict } from "../src/verdict.mjs";
 import { parseEscrowOption, escrowMessage, ESCROW_NETWORK } from "../src/escrowmsg.mjs";
 import { PAGE } from "./page.mjs";
+import { requirements, paymentRequired, b64json, unb64json, checkPayload, facilitator, facilitatorUrl, isTxHash } from "./x402.mjs";
 
 const JUDGE = "TASK_EXECUTION_QUALITY_GENERAL", FALLBACK = "LLM_OUTPUT_EVALUATION_GENERAL";
 const PRICE = 10000;            // μUSDC the judge is offered per request ($0.01)
@@ -58,7 +59,7 @@ export function parseInput(body) {
 
 /** Integration that sent a check, from the x-donecheck-client header ("donecheck-mcp/0.1.0" -> "mcp"). A fixed allow-list, so the
  *  public counter can't be filled with arbitrary keys. Same-origin calls without the header are the web page. */
-const VIA = ["js", "cli", "mcp", "ai-sdk", "loop", "py", "cli-py", "py-loop", "langchain", "openai-agents", "mcp-remote", "web", "other"];
+const VIA = ["js", "cli", "mcp", "ai-sdk", "loop", "py", "cli-py", "py-loop", "langchain", "openai-agents", "mcp-remote", "web", "x402", "other"];
 export function viaOf(header, sameOrigin = false) {
   const m = /^donecheck-([a-z-]+)\/\d+\.\d+\.\d+$/.exec(String(header || "").trim());
   if (m && VIA.includes(m[1])) return m[1];
@@ -109,12 +110,15 @@ export async function askEscrow(node, account, intent, params, fetchImpl = fetch
 
 // Public ledger: one row per judged check, receipt fields only (never the task, the result, an address or the connection).
 const LEDGER_MAX = 500;
-export function ledgerRow(rec, via, own = null) {
+export function ledgerRow(rec, via, own = null, x402 = null) {
   if (!rec || typeof rec !== "object") return null;
   const h = String(rec.receipt_hash || ""), e = Number(rec.epoch_id), i = String(rec.intent || ""), m = String(rec.miner_id ?? ""), v = String(rec.verdict || "");
   if (!/^0x[0-9a-f]{64}$/i.test(h) || !Number.isInteger(e) || e < 0 || e > 1e9 || !/^[A-Z_]{3,64}$/.test(i) || !["SUBMIT", "FIX", "HOLD"].includes(v)) return null;
   const a = String(rec.answer_id ?? "");
-  return { ts: new Date().toISOString(), verdict: v, intent: i, miner_id: /^\d{1,12}$/.test(m) ? m : null, answer_id: /^\d{1,12}$/.test(a) ? a : null, epoch_id: e, receipt_hash: h.toLowerCase(), via, who: own === null ? "before split" : own ? "ours" : "outside" };
+  return { ts: new Date().toISOString(), verdict: v, intent: i, miner_id: /^\d{1,12}$/.test(m) ? m : null, answer_id: /^\d{1,12}$/.test(a) ? a : null, epoch_id: e, receipt_hash: h.toLowerCase(), via,
+    // Paid x402 checks: who "x402" plus the Base settle tx (never the buyer's address); a check that was not settled says so.
+    ...(x402 ? (x402.paid && /^0x[0-9a-f]{64}$/i.test(String(x402.tx || "")) ? { who: "x402", x402_tx: String(x402.tx).toLowerCase() } : { who: "x402 (not settled)" })
+      : { who: own === null ? "before split" : own ? "ours" : "outside" }) };
 }
 const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /** Server-side receipt check for the ledger page (so a reader without JavaScript sees the node's answer too). At most `max` rows,
@@ -136,7 +140,7 @@ export function ledgerPage(rows, node, checked = {}, checkedAt = null) {
     const old = !("answer_id" in r); // rows written before 4 Dec 2026 stored the answer body's id in miner_id
     return { miner: node ?? (old ? "" : r.miner_id ?? ""), answer: old ? r.miner_id ?? "" : r.answer_id ?? "" };
   };
-  const tr = rows.map((r) => { const d = ids(r); return `<tr><td>${esc(r.ts.slice(0, 16).replace("T", " "))}Z</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td><td>${esc(r.via)}</td><td>${esc(r.who || "before split")}</td><td class="m">${esc(d.miner)}</td><td class="s">${esc(d.answer)}</td><td>${esc(r.epoch_id)}</td>`
+  const tr = rows.map((r) => { const d = ids(r); return `<tr><td>${esc(r.ts.slice(0, 16).replace("T", " "))}Z</td><td class="v ${esc(r.verdict)}">${esc(r.verdict)}</td><td>${esc(r.via)}</td><td>${r.x402_tx ? `<a href="https://basescan.org/tx/${esc(r.x402_tx)}">x402 sale</a>` : esc(r.who || "before split")}</td><td class="m">${esc(d.miner)}</td><td class="s">${esc(d.answer)}</td><td>${esc(r.epoch_id)}</td>`
     + `<td><a class="h" href="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}" data-u="${esc(node)}/v1/blocks/${esc(r.epoch_id)}/deliveries/${esc(r.receipt_hash)}">${esc(r.receipt_hash.slice(0, 10))}…${esc(r.receipt_hash.slice(-6))}</a></td><td class="s">${esc(checked[r.receipt_hash] || "checked in your browser")}</td></tr>`; }).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>done-check ledger</title><style>
 :root{color-scheme:light dark;--fg:#16181c;--mut:#5b616b;--bg:#fff;--ln:#e2e5ea;--ok:#13795b;--bad:#b42318;--hold:#9a6700}
@@ -147,6 +151,7 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln);white-sp
 .SUBMIT{color:var(--ok)}.FIX{color:var(--bad)}.HOLD{color:var(--hold)}.v{font-weight:700}.s{color:var(--mut)}button{font:inherit;padding:6px 12px;margin:0 0 12px}</style></head><body><main>
 <h1>done-check ledger</h1>
 <p>Every judged check made through this hosted service since the ledger was added (27 Nov 2026): verdict, the Telegraph receipt and where to verify it on the node. Testnet only (Ethereum Sepolia escrow, test USDC). No task text, result, address or connection is stored. Checks made before 27 Nov are listed in the project's evidence files. The node answers 200 for a receipt once its epoch block is recorded.</p>
+<p><b>Paid checks.</b> Rows marked "x402 sale" were bought on the paid route (POST /x402/check, $0.01 USDC on Base mainnet over x402); the link opens the settlement transaction on Basescan. The Miners behind every check are still paid on Telegraph testnet. Paid checks are counted apart from the free hosted checks in <a href="/api/stats">/api/stats</a> (<code>x402</code>).</p>
 <p>Each receipt was checked on the node by this server when the page was built${checkedAt ? ` (${esc(checkedAt.slice(0, 16).replace("T", " "))} UTC)` : ""}, and your browser checks it again on the node directly when the page opens.</p>
 <p><b>Two ids per answer.</b> "miner (node)" is the Miner the receipt paid, as the node's epoch block names it; this is the id to check. "answer id" is the id in the answer body the node returned. Until about 2 Dec 2026 the two differed for most Miners (one answer id appears under more than one node id), and until 4 Dec this page showed the answer id in its miner column. It now shows the node's id, read from the epoch block.</p><button id="c">Check again</button>
 <div class="wrap"><table><thead><tr><th>time (UTC)</th><th>verdict</th><th>client</th><th>who</th><th>miner (node)</th><th>answer id</th><th>epoch</th><th>receipt</th><th>on the node</th></tr></thead><tbody>${tr || '<tr><td colspan="9">No judged checks recorded yet.</td></tr>'}</tbody></table></div>
@@ -167,17 +172,33 @@ export class Budget {
     return s;
   }
   /** Reserves the worst case for one check. Returns { ok, reason, left }. */
-  async reserve(client) {
+  async reserve(client, paid = false) {
     const cap = Number(this.env.DAY_CAP_UUSDC || 200000), ipMax = Number(this.env.IP_MAX || 5);
     const s = await this.state();
-    if ((s.clients[client] || 0) >= ipMax) return { ok: false, reason: `this connection has used its ${ipMax} checks for today (UTC)` };
+    // Paid (x402) checks skip the per-connection free limit; the global daily cap applies to everyone.
+    if (!paid && (s.clients[client] || 0) >= ipMax) return { ok: false, reason: `this connection has used its ${ipMax} checks for today (UTC)` };
     if (s.spent + s.reserved + RESERVE > cap) return { ok: false, reason: "today's testnet budget for the hosted check is used up; it resets at 00:00 UTC (or run it yourself, see the tutorial)" };
-    s.clients[client] = (s.clients[client] || 0) + 1; s.reserved += RESERVE;
+    if (!paid) s.clients[client] = (s.clients[client] || 0) + 1;
+    s.reserved += RESERVE;
     await this.ctx.storage.put("s", s);
     return { ok: true, left: cap - s.spent - s.reserved };
   }
   /** Releases the reservation and books what was actually signed (failed signed requests included). */
-  async settle(spentUusdc, exhausted = false, judged = false, via = "other", rec = null, own = false) {
+  /** Gives back one reservation without counting a check (a paid call whose payment did not verify). */
+  async release() { const s = await this.state(); s.reserved = Math.max(0, s.reserved - RESERVE); await this.ctx.storage.put("s", s); return { ok: true }; }
+  /** x402 replay guard, one storage key per payment nonce: claim (refused if pending or used), release (nothing ran), used (a check ran). */
+  async nonce(nonce, op) {
+    if (!/^0x[0-9a-f]{64}$/.test(nonce)) return { ok: false };
+    const k = `n:${nonce}`, cur = await this.ctx.storage.get(k), now = Date.now();
+    if (op === "claim") {
+      if (cur && (cur.s === "used" || (cur.s === "pending" && now - cur.ts < 300000))) return { ok: false };
+      await this.ctx.storage.put(k, { s: "pending", ts: now }); return { ok: true };
+    }
+    if (op === "release") { if (cur?.s === "pending") await this.ctx.storage.put(k, { s: "free", ts: now }); return { ok: true }; }
+    if (op === "used") { await this.ctx.storage.put(k, { s: "used", ts: now }); return { ok: true }; }
+    return { ok: false };
+  }
+  async settle(spentUusdc, exhausted = false, judged = false, via = "other", rec = null, own = false, x402 = null) {
     const cap = Number(this.env.DAY_CAP_UUSDC || 200000);
     const s = await this.state();
     // Activation counter: checks that ran, how many got a paid judgement, and distinct connections per UTC day. Counts only:
@@ -187,11 +208,16 @@ export class Budget {
     t.clients = t.clients || {}; t.clients[via] = (t.clients[via] || 0) + 1;   // which integration ran it (fixed allow-list, see viaOf)
     // Split since 29 Nov 2026: checks we ran ourselves vs everyone else. Counts from before the split stay in 'before_split' (mixed).
     if (!t.split) { t.split = { since: new Date().toISOString(), own: { checks: 0, judged: 0 }, outside: { checks: 0, judged: 0 }, before_split: { checks: t.checks - 1, judged: t.judged - (judged ? 1 : 0) } }; }
-    const k = own ? "own" : "outside"; t.split[k].checks += 1; if (judged) t.split[k].judged += 1;
+    if (x402) {
+      // Paid x402 checks are counted apart from the free hosted checks: sales (settled on Base), revenue, and checks not settled.
+      t.x402 = t.x402 || { network: "eip155:8453", sales: 0, revenue_uusdc: 0, not_settled: 0, last_tx: null };
+      if (x402.paid && /^0x[0-9a-f]{64}$/i.test(String(x402.tx || ""))) { t.x402.sales += 1; t.x402.revenue_uusdc += Number(x402.amount) || 0; t.x402.last_tx = String(x402.tx).toLowerCase(); }
+      else t.x402.not_settled += 1;
+    } else { const k = own ? "own" : "outside"; t.split[k].checks += 1; if (judged) t.split[k].judged += 1; }
     t.days[s.day] = { checks: (t.days[s.day]?.checks || 0) + 1, connections: Object.keys(s.clients).length };
     for (const d of Object.keys(t.days).sort().slice(0, -60)) delete t.days[d];
     await this.ctx.storage.put("t", t);
-    const row = ledgerRow(rec, via, own);
+    const row = ledgerRow(rec, via, own, x402);
     if (row) { const L = (await this.ctx.storage.get("L")) || []; L.push(row); await this.ctx.storage.put("L", L.slice(-LEDGER_MAX)); }
     s.reserved = Math.max(0, s.reserved - RESERVE); s.spent += Math.max(0, Number(spentUusdc) || 0);
     if (exhausted) s.spent = Math.max(s.spent, cap);   // the escrow is empty: stop for the day
@@ -204,8 +230,11 @@ export class Budget {
   // Classic Durable Object fetch interface (internal only: the binding is not reachable from the internet).
   async fetch(request) {
     const op = new URL(request.url).pathname.slice(1), a = request.method === "POST" ? await request.json() : {};
-    if (op === "reserve") return Response.json(await this.reserve(String(a.client || "")));
-    if (op === "settle") return Response.json(await this.settle(a.spent, !!a.exhausted, !!a.judged, viaOf(a.via), a.rec || null, a.own === true));
+    if (op === "reserve") return Response.json(await this.reserve(String(a.client || ""), a.paid === true));
+    if (op === "release") return Response.json(await this.release());
+    if (op === "nonce") return Response.json(await this.nonce(String(a.nonce || ""), String(a.op || "")));
+    if (op === "settle") return Response.json(await this.settle(a.spent, !!a.exhausted, !!a.judged, viaOf(a.via), a.rec || null, a.own === true,
+      a.x402 && typeof a.x402 === "object" ? { paid: a.x402.paid === true, tx: a.x402.tx, amount: a.x402.amount } : null));
     if (op === "ledger") return Response.json(await this.ledger());
     if (op === "left") return Response.json(await this.left());
     if (op === "stats") return Response.json(await this.stats());
@@ -231,50 +260,122 @@ async function readCapped(request, max) {
 const spent_ = new WeakMap();
 const isSpent = (env) => spent_.get(env.BUDGET) === utcDay(), markSpent = (env) => spent_.set(env.BUDGET, utcDay());
 
-async function check(request, env, fetchImpl, ctx) {
-  if (!/^application\/json\b/i.test(request.headers.get("content-type") || "")) return json({ error: "content-type must be application/json" }, 415);
-  if (Number(request.headers.get("content-length") || 0) > 8192) return json({ error: "request too large" }, 413);
+/** Reads and validates a check request body. Returns { inp } or { res } (an error Response). */
+async function readInput(request) {
+  if (!/^application\/json\b/i.test(request.headers.get("content-type") || "")) return { res: json({ error: "content-type must be application/json" }, 415) };
+  if (Number(request.headers.get("content-length") || 0) > 8192) return { res: json({ error: "request too large" }, 413) };
   const raw = await readCapped(request, 8192);
-  if (raw === null) return json({ error: "request too large" }, 413);
-  let body; try { body = JSON.parse(raw); } catch { return json({ error: "invalid JSON" }, 400); }
+  if (raw === null) return { res: json({ error: "request too large" }, 413) };
+  let body; try { body = JSON.parse(raw); } catch { return { res: json({ error: "invalid JSON" }, 400) }; }
   const inp = parseInput(body);
-  if (inp.error) return json({ error: inp.error }, 400);
+  if (inp.error) return { res: json({ error: inp.error }, 400) };
+  return { inp };
+}
+const SPENT_MSG = "today's testnet budget for the hosted check is used up; it resets at 00:00 UTC (or run it yourself, see the tutorial)";
+
+/** The judging itself (shared by /api/check, /mcp and /x402/check): judge, then fallback, on the Telegraph escrow rail.
+ *  Returns { out, spent, exhausted, v, missing, rec }. Throws only on unexpected errors. */
+async function judgeOnce(inp, env, fetchImpl) {
+  const node = env.TELEGRAPH_NODE || "https://devnode.telegraphprotocol.com";
+  let spent = 0, out = null, exhausted = false;
+  const account = privateKeyToAccount(env.DONECHECK_PAYER_KEY);
+  for (const [intent, params] of [[JUDGE, { task: inp.task, result: inp.result }], [FALLBACK, { task: inp.task, output: inp.result }]]) {
+    const a = await askEscrow(node, account, intent, params, fetchImpl);
+    spent += a.signed || 0;
+    if (a.fundsOut) { exhausted = true; break; }
+    if (a.ok) { out = a; break; }
+  }
+  const missing = inp.mustInclude.filter((m) => !inp.result.includes(m));
+  const judge = out ? { ok: true, intent: out.intent, result: out.result } : { ok: false };
+  const v = deliverVerdict(judge, null, missing);
+  if (exhausted) v.reasons.push("today's testnet budget is used up: no judgement could be bought (fail closed)");
+  if (exhausted) markSpent(env);
+  const rec = out ? { receipt_hash: out.receipt.receipt_hash, epoch_id: out.receipt.epoch_id, intent: out.intent, miner_id: out.miner_id, answer_id: out.answer_id, verdict: v.verdict } : null;
+  return { out, spent, exhausted, v, missing, rec, node };
+}
+const resultBody = (j, left) => ({ verdict: j.v.verdict, reasons: j.v.reasons, uncertainty: j.v.uncertainty, missing: j.missing,
+  receipt: j.out ? { receipt_hash: j.out.receipt.receipt_hash, epoch_id: j.out.receipt.epoch_id, intent: j.out.intent, amount_uusdc: Number(j.out.receipt.amount_uusdc || 0), miner_id: j.out.miner_id } : null,
+  judge: j.out ? { intent: j.out.intent, verdict: j.out.result.verdict ?? j.out.result.rating ?? null, reason: String(j.out.result.reason || (j.out.result.errors || []).join("; ") || "").slice(0, 400) } : null,
+  cost_usd: j.spent / 1e6, ms: j.out?.ms ?? null, budget_left_usd: left / 1e6, node: j.node, network: "Ethereum Sepolia escrow (testnet, test USDC)" });
+
+async function check(request, env, fetchImpl, ctx) {
+  const { inp, res } = await readInput(request);
+  if (res) return res;
   if (!/^0x[0-9a-fA-F]{64}$/.test(env.DONECHECK_PAYER_KEY || "")) return json({ error: "the hosted check is not configured" }, 503);
-  if (isSpent(env)) return json({ error: "today's testnet budget for the hosted check is used up; it resets at 00:00 UTC (or run it yourself, see the tutorial)" }, 429);
+  if (isSpent(env)) return json({ error: SPENT_MSG }, 429);
   let r; try { r = await bud(env, "reserve", { client: await clientKey(request.headers.get("cf-connecting-ip")) }); } catch { return json({ error: "budget keeper unavailable; nothing was spent" }, 503); }
   if (!r.ok) { if (/budget/.test(r.reason)) markSpent(env); return json({ error: r.reason }, 429); }
-  const node = env.TELEGRAPH_NODE || "https://devnode.telegraphprotocol.com";
-  let spent = 0, out = null, exhausted = false, settled = false;
+  let spent = 0, judged = false, settled = false;
   // Release the reservation whatever happens (also if the visitor disconnects): waitUntil keeps the settle alive.
   const origin = request.headers.get("origin"), via = viaOf(request.headers.get("x-donecheck-client"), !!origin && origin === new URL(request.url).origin);
   // Our own runs (smoke tests, demos, evals) send x-donecheck-own with the OWN_KEY secret; they are counted apart from outside checks.
   const own = !!env.OWN_KEY && request.headers.get("x-donecheck-own") === env.OWN_KEY;
-  const settle = (extra = false, rec = null) => { if (settled) return null; settled = true; const p = bud(env, "settle", { spent, exhausted: extra, judged: !!out, via, rec, own }); ctx?.waitUntil?.(p.catch(() => {})); return p; };
+  const settle = (extra = false, rec = null) => { if (settled) return null; settled = true; const p = bud(env, "settle", { spent, exhausted: extra, judged, via, rec, own }); ctx?.waitUntil?.(p.catch(() => {})); return p; };
   try {
-    const account = privateKeyToAccount(env.DONECHECK_PAYER_KEY);
-    const tried = [];
-    for (const [intent, params] of [[JUDGE, { task: inp.task, result: inp.result }], [FALLBACK, { task: inp.task, output: inp.result }]]) {
-      const a = await askEscrow(node, account, intent, params, fetchImpl);
-      spent += a.signed || 0;
-      if (a.fundsOut) { exhausted = true; break; }
-      if (a.ok) { out = a; break; }
-      tried.push({ intent, error: a.error });
-    }
-    const missing = inp.mustInclude.filter((m) => !inp.result.includes(m));
-    const judge = out ? { ok: true, intent: out.intent, result: out.result } : { ok: false };
-    const v = deliverVerdict(judge, null, missing);
-    if (exhausted) v.reasons.push("today's testnet budget is used up: no judgement could be bought (fail closed)");
-    if (exhausted) markSpent(env);
-    const rec = out ? { receipt_hash: out.receipt.receipt_hash, epoch_id: out.receipt.epoch_id, intent: out.intent, miner_id: out.miner_id, answer_id: out.answer_id, verdict: v.verdict } : null;
-    const left = (await settle(exhausted, rec)).left;
-    return json({ verdict: v.verdict, reasons: v.reasons, uncertainty: v.uncertainty, missing,
-      receipt: out ? { receipt_hash: out.receipt.receipt_hash, epoch_id: out.receipt.epoch_id, intent: out.intent, amount_uusdc: Number(out.receipt.amount_uusdc || 0), miner_id: out.miner_id } : null,
-      judge: out ? { intent: out.intent, verdict: out.result.verdict ?? out.result.rating ?? null, reason: String(out.result.reason || (out.result.errors || []).join("; ") || "").slice(0, 400) } : null,
-      cost_usd: spent / 1e6, ms: out?.ms ?? null, budget_left_usd: left / 1e6, node, network: "Ethereum Sepolia escrow (testnet, test USDC)" });
+    const j = await judgeOnce(inp, env, fetchImpl);
+    spent = j.spent; judged = !!j.out;
+    const left = (await settle(j.exhausted, j.rec)).left;
+    return json(resultBody(j, left));
   } catch {
-    try { await settle(exhausted); } catch {}
+    try { await settle(false); } catch {}
     return json({ error: "the check failed; nothing beyond the signed requests was spent" }, 502);
   }
+}
+
+// Paid route: POST /x402/check, the same check sold for $0.01 USDC on Base mainnet over x402 v2 ("exact", EIP-3009).
+// Order: config -> input -> (no PAYMENT-SIGNATURE: 402) -> payload matches our requirements exactly -> nonce claimed (replay) ->
+// Telegraph-side daily budget reserved -> facilitator /verify -> the check -> only with a judged verdict: facilitator /settle -> 200.
+// When the check cannot produce a judged verdict or the budget is spent, nothing is settled: the buyer is not charged.
+// Paid calls skip the per-connection free limit (IP_MAX) but share the global testnet DAY_CAP_UUSDC with free checks.
+const X_CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE" };
+async function x402check(request, env, fetchImpl, ctx) {
+  const req = requirements(env.X402_PAY_TO);
+  if (!req || !/^0x[0-9a-fA-F]{64}$/.test(env.DONECHECK_PAYER_KEY || "")) return json({ error: "the paid route is not configured" }, 503, X_CORS);
+  const fac = facilitatorUrl(env);
+  if (!fac) return json({ error: "the paid route is not configured" }, 503, X_CORS);
+  const { inp, res } = await readInput(request);
+  if (res) { for (const [k, v] of Object.entries(X_CORS)) res.headers.set(k, v); return res; }
+  const resource = new URL(request.url).origin + "/x402/check";
+  const ask = (error, status = 402) => { const pr = paymentRequired(req, resource, error);
+    return json({ ...pr, price_usd: 0.01, how: "x402 v2: sign an EIP-3009 transferWithAuthorization for accepts[0] and resend this request with a PAYMENT-SIGNATURE header" }, status,
+      { ...X_CORS, "PAYMENT-REQUIRED": b64json(pr) }); };
+  if (isSpent(env)) return json({ error: SPENT_MSG + "; nothing was charged" }, 429, X_CORS);
+  const hdr = request.headers.get("payment-signature");
+  if (!hdr) return ask("PAYMENT-SIGNATURE header is required");
+  const p = unb64json(hdr), chk = checkPayload(p, req);
+  if (!chk.ok) return ask(chk.error);
+  // Replay: one nonce, one check. Claimed before anything is spent; released only when nothing was run.
+  let n; try { n = await bud(env, "nonce", { nonce: chk.nonce, op: "claim" }); } catch { return json({ error: "budget keeper unavailable; nothing was charged" }, 503, X_CORS); }
+  if (!n.ok) return json({ error: "this payment was already used; sign a new one", ...paymentRequired(req, resource) }, 409, X_CORS);
+  const release = () => bud(env, "nonce", { nonce: chk.nonce, op: "release" }).catch(() => {});
+  let r; try { r = await bud(env, "reserve", { client: "x402", paid: true }); } catch { await release(); return json({ error: "budget keeper unavailable; nothing was charged" }, 503, X_CORS); }
+  if (!r.ok) { if (/budget/.test(r.reason)) markSpent(env); await release(); return json({ error: r.reason + "; nothing was charged" }, 429, X_CORS); }
+  const ver = await facilitator(fac, "verify", p, req, fetchImpl, 15000);
+  if (ver.isValid !== true) {
+    await bud(env, "release", {}).catch(() => {}); await release();
+    return ask(`payment not valid: ${String(ver.invalidReason || ver.error || "rejected by the facilitator").slice(0, 200)}`);
+  }
+  let j;
+  try { j = await judgeOnce(inp, env, fetchImpl); }
+  catch { j = null; }
+  // From here the nonce stays used (testnet judging was paid for), whether or not the buyer is charged.
+  await bud(env, "nonce", { nonce: chk.nonce, op: "used" }).catch(() => {});
+  const book = (x402) => { const pr = bud(env, "settle", { spent: j?.spent || 0, exhausted: !!j?.exhausted, judged: !!j?.out, via: "x402", rec: j?.rec || null, x402 });
+    ctx?.waitUntil?.(pr.catch(() => {})); return pr; };
+  if (!j || !j.out) {
+    let left = 0; try { left = (await book({ paid: false })).left; } catch {}
+    const why = !j ? "the check failed" : j.exhausted ? SPENT_MSG : "no Telegraph Miner answered";
+    return json({ error: `${why}; the payment was NOT settled, you were not charged`, verdict: "HOLD", budget_left_usd: left / 1e6 }, j?.exhausted ? 429 : 503, X_CORS);
+  }
+  const st = await facilitator(fac, "settle", p, req, fetchImpl, 30000);
+  if (st.success !== true || !isTxHash(st.transaction)) {
+    try { await book({ paid: false }); } catch {}
+    return ask(`settlement failed: ${String(st.errorReason || st.error || "unknown").slice(0, 200)}; the result is withheld and you were not charged`);
+  }
+  let left = 0; try { left = (await book({ paid: true, tx: st.transaction, amount: req.amount })).left; } catch {}
+  const pres = { success: true, transaction: st.transaction, network: st.network || req.network, ...(st.payer ? { payer: st.payer } : {}) };
+  return json({ ...resultBody(j, left), payment: { network: req.network, tx: st.transaction, amount: req.amount, asset: req.asset, explorer: `https://basescan.org/tx/${st.transaction}` } },
+    200, { ...X_CORS, "PAYMENT-RESPONSE": b64json(pres) });
 }
 
 // Remote MCP server (Streamable HTTP, stateless, JSON responses): POST /mcp with JSON-RPC 2.0. One tool, done_check, which runs the same
@@ -333,7 +434,7 @@ export default {
   async fetch(request, env, ctx, fetchImpl = fetch) {
     const u = new URL(request.url);
     // Short-window limit per connection on the API (Workers rate-limiting binding, if configured), before any Durable Object call.
-    if ((u.pathname.startsWith("/api/") || u.pathname === "/mcp") && env.RL) {
+    if ((u.pathname.startsWith("/api/") || u.pathname === "/mcp" || u.pathname.startsWith("/x402/")) && env.RL) {
       try { const { success } = await env.RL.limit({ key: await clientKey(request.headers.get("cf-connecting-ip"), "rl") }); if (!success) return json({ error: "too many requests; try again in a minute" }, 429, { "retry-after": "60" }); } catch {}
     }
     if (u.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8", ...SEC } });
@@ -359,6 +460,11 @@ export default {
       try { const b = await bud(env, "left"); return json({ left_usd: b.left / 1e6, cap_usd: b.cap / 1e6 }); } catch { return json({ error: "unavailable" }, 503); }
     }
     if (u.pathname === "/mcp") return mcp(request, env, fetchImpl, ctx);
+    if (u.pathname === "/x402/check") {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...X_CORS, "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type, payment-signature", "access-control-max-age": "600" } });
+      if (request.method !== "POST") return json({ error: "POST a JSON check request; see the 402 answer for the price" }, 405, { allow: "POST, OPTIONS", ...X_CORS });
+      return x402check(request, env, fetchImpl, ctx);
+    }
     if (u.pathname === "/api/check" && request.method === "POST") {
       // Same-origin only: a browser on another site can't spend our budget through a visitor.
       const origin = request.headers.get("origin");
